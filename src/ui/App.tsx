@@ -48,6 +48,7 @@ import {
   testNotificationSounds,
 } from '../lib/notificationSounds';
 import { isCallStale } from '../lib/callState';
+import { setAndroidCallActive, useAndroidPip } from '../lib/androidBridge';
 import {
   getEffectiveStatus,
   markUserOffline,
@@ -144,6 +145,19 @@ function Workspace() {
 
   const { server, channel, setServer, setChannel } = useChatStore();
   const { activeCall, openCall, setMinimized, closeCall } = useCallStore();
+
+  const isAndroidPip = useAndroidPip();
+
+  useEffect(() => {
+    setAndroidCallActive(Boolean(activeCall));
+    return () => setAndroidCallActive(false);
+  }, [activeCall]);
+
+  useEffect(() => {
+    if (isAndroidPip && activeCall?.minimized) {
+      setMinimized(false);
+    }
+  }, [isAndroidPip, activeCall?.minimized, setMinimized]);
 
   const activeChannelKeyRef = useRef('');
   activeChannelKeyRef.current = server && channel ? `${server.id}/${channel.id}` : '';

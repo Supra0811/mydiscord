@@ -2043,4 +2043,31 @@ body {
   .channelMessageNotice {
     bottom: calc(155px + env(safe-area-inset-bottom));
   }
+}/* Modo Picture-in-Picture no Android */
+.voiceRoom.pipMode {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  border-radius: 0;
+}
+.voiceRoom.pipMode .chatHeader,
+.voiceRoom.pipMode .callParticipantStatus,
+.voiceRoom.pipMode .mediaControls,
+.voiceRoom.pipMode .peerVolumeControl,
+.voiceRoom.pipMode .formError {
+  display: none !important;
+}
+.voiceRoom.pipMode .videoGrid {
+  padding: 0;
+  gap: 0;
+  grid-template-columns: 1fr !important;
+  height: 100vh;
+}
+.voiceRoom.pipMode .videoTile {
+  min-height: 100vh;
+  border-radius: 0;
+  border: 0;
+}
+.voiceRoom.pipMode .videoTile:nth-child(n + 2) {
+  display: none;
 }

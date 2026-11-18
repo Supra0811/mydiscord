@@ -18,6 +18,7 @@ import type { User } from 'firebase/auth';
 import type { ActiveCallSession, Profile } from '../lib/models';
 import { useP2PRoom, type P2PParticipant } from '../lib/p2pRoom';
 import { Avatar } from './Avatar';
+import { useAndroidPip } from '../lib/androidBridge';
 
 type VisualTile = {
   id: string;
@@ -39,6 +40,7 @@ export function VoiceRoom({
   onToggleMinimize: () => void;
   onLeave: () => void;
 }) {
+  const isPip = useAndroidPip();
   const {
     connected,
     connecting,
@@ -169,7 +171,7 @@ export function VoiceRoom({
     : 'Você está sozinho na chamada · aguardando participantes';
 
   return (
-    <div className="voiceRoom">
+    <div className={`voiceRoom ${isPip ? 'pipMode' : ''}`}>
       <header className="chatHeader">
         <Video />
         <b>{session.title}</b>
