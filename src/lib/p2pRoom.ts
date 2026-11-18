@@ -13,6 +13,11 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { muteNotificationSounds, unmuteNotificationSounds } from './notificationSounds';
+import {
+  isAndroidNativeScreenShare,
+  startAndroidScreenShare,
+  stopAndroidScreenShare,
+} from './androidBridge';
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
@@ -67,6 +72,7 @@ type PeerConnectionBundle = {
   remoteSessionId: string;
   cameraStream: MediaStream | null;
   screenStream: MediaStream | null;
+  remoteVideoStreams: MediaStream[];
   audioElement: HTMLAudioElement | null;
   gainNode: GainNode | null;
   sourceNode: MediaStreamAudioSourceNode | null;
@@ -223,8 +229,8 @@ export function useP2PRoom({
           photoURL: photoURL || null,
           muted: !isMicRef.current,
           deafened: isDeafRef.current,
-          cameraOn: isCamRef.current,
-          screenSharing: isScreenRef.current,
+          cameraOn: Boolean(isCamRef.current && localCamTrackRef.current?.readyState === 'live'),
+          screenSharing: Boolean(isScreenRef.current && localScreenTrackRef.current?.readyState === 'live'),
           cameraStreamId: cameraStreamIdRef.current,
           screenStreamId: screenStreamIdRef.current,
           heartbeatAt: serverTimestamp(),
@@ -260,7 +266,13 @@ export function useP2PRoom({
 
   const createOfferForBundle = useCallback(
     async (bundle: PeerConnectionBundle) => {
+      let attempts = 0;
+      while (bundle.pc.signalingState !== 'stable' && attempts < 15) {
+        await new Promise(r => setTimeout(r, 100));
+        attempts += 1;
+      }
       if (bundle.pc.signalingState !== 'stable') return;
+
       const offer = await bundle.pc.createOffer();
       await bundle.pc.setLocalDescription(offer);
       await sendSignal(bundle.remoteUid, bundle.remoteSessionId, 'offer', bundle.pc.localDescription);
@@ -271,16 +283,12 @@ export function useP2PRoom({
   const triggerRenegotiationAll = useCallback(async () => {
     for (const bundle of connectionsRef.current.values()) {
       try {
-        if (isInitiatorFor(bundle.remoteUid, bundle.remoteSessionId)) {
-          await createOfferForBundle(bundle);
-        } else {
-          await sendSignal(bundle.remoteUid, bundle.remoteSessionId, 'renegotiate');
-        }
+        await createOfferForBundle(bundle);
       } catch {
         /* ignorar falha pontual durante renegociação */
       }
     }
-  }, [createOfferForBundle, isInitiatorFor, sendSignal]);
+  }, [createOfferForBundle]);
 
   const attachLocalTracksToPc = useCallback((pc: RTCPeerConnection) => {
     if (!localCamContainerRef.current) {
@@ -328,6 +336,73 @@ export function useP2PRoom({
     setStreamsVersion(v => v + 1);
   }, []);
 
+  const classifyRemoteStreams = useCallback(
+    (bundle: PeerConnectionBundle, remoteDoc?: RemotePeerDoc) => {
+      // Garante que toda track de vídeo ativa em pc.getReceivers() esteja registada
+      for (const receiver of bundle.pc.getReceivers()) {
+        const track = receiver.track;
+        if (track && track.kind === 'video' && track.readyState === 'live') {
+          const exists = bundle.remoteVideoStreams.some(s =>
+            s.getVideoTracks().some(t => t.id === track.id)
+          );
+          if (!exists) {
+            bundle.remoteVideoStreams.push(new MediaStream([track]));
+          }
+        }
+      }
+
+      const aliveStreams = bundle.remoteVideoStreams.filter(stream =>
+        stream.getVideoTracks().some(t => t.readyState === 'live')
+      );
+      bundle.remoteVideoStreams = aliveStreams;
+
+      const prevCamId = bundle.cameraStream?.id || null;
+      const prevScreenId = bundle.screenStream?.id || null;
+
+      if (!remoteDoc || aliveStreams.length === 0) {
+        if (!remoteDoc?.cameraOn) bundle.cameraStream = null;
+        if (!remoteDoc?.screenSharing) bundle.screenStream = null;
+      } else if (remoteDoc.screenSharing && aliveStreams.length === 1) {
+        bundle.screenStream = aliveStreams[0];
+        bundle.cameraStream = null;
+      } else if (remoteDoc.screenSharing && !remoteDoc.cameraOn) {
+        bundle.cameraStream = null;
+        bundle.screenStream = aliveStreams[aliveStreams.length - 1] || null;
+      } else if (remoteDoc.cameraOn && !remoteDoc.screenSharing) {
+        bundle.screenStream = null;
+        bundle.cameraStream = aliveStreams[aliveStreams.length - 1] || null;
+      } else if (remoteDoc.cameraOn && remoteDoc.screenSharing) {
+        const byScreenId = remoteDoc.screenStreamId
+          ? aliveStreams.find(s => s.id === remoteDoc.screenStreamId)
+          : undefined;
+        const byCamId = remoteDoc.cameraStreamId
+          ? aliveStreams.find(s => s.id === remoteDoc.cameraStreamId)
+          : undefined;
+
+        if (byScreenId) {
+          bundle.screenStream = byScreenId;
+          bundle.cameraStream = aliveStreams.find(s => s.id !== byScreenId.id) || null;
+        } else if (byCamId) {
+          bundle.cameraStream = byCamId;
+          bundle.screenStream = aliveStreams.find(s => s.id !== byCamId.id) || null;
+        } else {
+          bundle.cameraStream = aliveStreams[0] || null;
+          bundle.screenStream = aliveStreams[1] || null;
+        }
+      } else {
+        bundle.cameraStream = null;
+        bundle.screenStream = null;
+      }
+
+      const nextCamId = bundle.cameraStream?.id || null;
+      const nextScreenId = bundle.screenStream?.id || null;
+      if (prevCamId !== nextCamId || prevScreenId !== nextScreenId) {
+        setStreamsVersion(v => v + 1);
+      }
+    },
+    []
+  );
+
   const getOrCreatePeerBundle = useCallback(
     (remote: RemotePeerDoc): PeerConnectionBundle => {
       const existing = connectionsRef.current.get(remote.uid);
@@ -345,6 +420,7 @@ export function useP2PRoom({
         remoteSessionId: remote.sessionId,
         cameraStream: null,
         screenStream: null,
+        remoteVideoStreams: [],
         audioElement: null,
         gainNode: null,
         sourceNode: null,
@@ -406,23 +482,29 @@ export function useP2PRoom({
           }
           registerAnalyser(remote.uid, audioStream);
         } else if (track.kind === 'video') {
-          const isScreen =
-            (latestDoc.screenStreamId && incomingStream.id === latestDoc.screenStreamId) ||
-            (latestDoc.screenSharing && !latestDoc.cameraOn);
-
-          if (isScreen) {
-            bundle.screenStream = incomingStream;
+          const existingIdx = bundle.remoteVideoStreams.findIndex(
+            s => s.id === incomingStream.id || s.getVideoTracks().some(t => t.id === track.id)
+          );
+          if (existingIdx >= 0) {
+            bundle.remoteVideoStreams[existingIdx] = incomingStream;
           } else {
-            bundle.cameraStream = incomingStream;
+            bundle.remoteVideoStreams.push(incomingStream);
           }
 
+          classifyRemoteStreams(bundle, remoteDocsRef.current[remote.uid] || latestDoc);
+
           track.onended = () => {
-            if (bundle.screenStream?.id === incomingStream.id) bundle.screenStream = null;
-            if (bundle.cameraStream?.id === incomingStream.id) bundle.cameraStream = null;
+            bundle.remoteVideoStreams = bundle.remoteVideoStreams.filter(
+              s => s.id !== incomingStream.id && !s.getVideoTracks().some(t => t.id === track.id)
+            );
+            classifyRemoteStreams(bundle, remoteDocsRef.current[remote.uid] || latestDoc);
             setStreamsVersion(v => v + 1);
           };
           track.onmute = () => setStreamsVersion(v => v + 1);
-          track.onunmute = () => setStreamsVersion(v => v + 1);
+          track.onunmute = () => {
+            classifyRemoteStreams(bundle, remoteDocsRef.current[remote.uid] || latestDoc);
+            setStreamsVersion(v => v + 1);
+          };
         }
 
         setStreamsVersion(v => v + 1);
@@ -441,7 +523,7 @@ export function useP2PRoom({
     },
     [
       attachLocalTracksToPc,
-      createOfferForBundle,
+      classifyRemoteStreams,
       destroyPeerBundle,
       ensureAudioContext,
       isInitiatorFor,
@@ -561,6 +643,16 @@ export function useP2PRoom({
     return () => window.clearInterval(timer);
   }, [connected, syncLocalPresence]);
 
+  useEffect(() => {
+    if (!connected) return;
+    const timer = window.setInterval(() => {
+      for (const [uid, bundle] of connectionsRef.current.entries()) {
+        classifyRemoteStreams(bundle, remoteDocsRef.current[uid]);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [connected, classifyRemoteStreams]);
+
   // Subscreve peers da sala e inicia conexões WebRTC com novos participantes
   useEffect(() => {
     if (!connected) return;
@@ -590,14 +682,7 @@ export function useP2PRoom({
           connectionsRef.current.get(remote.uid)?.remoteSessionId === remote.sessionId;
         const bundle = getOrCreatePeerBundle(remote);
 
-        if (!remote.cameraOn && bundle.cameraStream) {
-          bundle.cameraStream = null;
-          setStreamsVersion(v => v + 1);
-        }
-        if (!remote.screenSharing && bundle.screenStream) {
-          bundle.screenStream = null;
-          setStreamsVersion(v => v + 1);
-        }
+        classifyRemoteStreams(bundle, remote);
 
         if (!hadBundle && isInitiatorFor(remote.uid, remote.sessionId)) {
           void createOfferForBundle(bundle).catch(() => undefined);
@@ -610,6 +695,7 @@ export function useP2PRoom({
     userId,
     destroyPeerBundle,
     getOrCreatePeerBundle,
+    classifyRemoteStreams,
     isInitiatorFor,
     createOfferForBundle,
   ]);
@@ -646,6 +732,11 @@ export function useP2PRoom({
               }
             } else if (signal.type === 'offer' && signal.payload) {
               const desc = JSON.parse(signal.payload) as RTCSessionDescriptionInit;
+              const isPolite = !isInitiatorFor(signal.fromUid, signal.fromSessionId);
+              if (bundle.pc.signalingState !== 'stable') {
+                if (!isPolite) return;
+                await bundle.pc.setLocalDescription({ type: 'rollback' });
+              }
               await bundle.pc.setRemoteDescription(new RTCSessionDescription(desc));
               for (const cand of bundle.pendingCandidates) {
                 await bundle.pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => undefined);
@@ -873,6 +964,9 @@ export function useP2PRoom({
   }, [syncLocalPresence, triggerRenegotiationAll]);
 
   const stopScreenShareInternal = useCallback(async () => {
+    if (isAndroidNativeScreenShare()) {
+      stopAndroidScreenShare();
+    }
     const oldVideo = localScreenTrackRef.current;
     const oldAudio = localScreenAudioTrackRef.current;
     for (const bundle of connectionsRef.current.values()) {
@@ -906,10 +1000,34 @@ export function useP2PRoom({
       if (isScreenRef.current) {
         await stopScreenShareInternal();
       } else {
-        const displayMedia = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: true,
-        });
+        let displayMedia: MediaStream;
+
+        if (isAndroidNativeScreenShare()) {
+          displayMedia = await startAndroidScreenShare();
+        } else {
+          if (typeof navigator.mediaDevices?.getDisplayMedia !== 'function') {
+            setControlError('Este navegador não suporta partilha de ecrã.');
+            return;
+          }
+          try {
+            displayMedia = await navigator.mediaDevices.getDisplayMedia({
+              video: true,
+              audio: true,
+            });
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (err.name === 'NotAllowedError' || err.name === 'AbortError')
+            ) {
+              throw err;
+            }
+            displayMedia = await navigator.mediaDevices.getDisplayMedia({
+              video: true,
+              audio: false,
+            });
+          }
+        }
+
         const videoTrack = displayMedia.getVideoTracks()[0];
         if (!videoTrack) return;
         const audioTrack = displayMedia.getAudioTracks()[0] || null;
@@ -925,11 +1043,38 @@ export function useP2PRoom({
         if (audioTrack) localScreenContainerRef.current.addTrack(audioTrack);
 
         for (const bundle of connectionsRef.current.values()) {
-          bundle.pc.addTrack(videoTrack, localScreenContainerRef.current);
+          const sender = bundle.pc.addTrack(videoTrack, localScreenContainerRef.current);
           if (audioTrack) bundle.pc.addTrack(audioTrack, localScreenContainerRef.current);
+
+          if (
+            isAndroidNativeScreenShare() &&
+            typeof RTCRtpSender !== 'undefined' &&
+            'getCapabilities' in RTCRtpSender
+          ) {
+            const transceiver = bundle.pc.getTransceivers().find(t => t.sender === sender);
+            const caps = RTCRtpSender.getCapabilities?.('video');
+            if (transceiver && caps?.codecs && 'setCodecPreferences' in transceiver) {
+              const vp8 = caps.codecs.filter(c => c.mimeType.toLowerCase() === 'video/vp8');
+              const rest = caps.codecs.filter(c => c.mimeType.toLowerCase() !== 'video/vp8');
+              if (vp8.length > 0) {
+                try {
+                  transceiver.setCodecPreferences([...vp8, ...rest]);
+                } catch {
+                  /* ignorar se não suportado */
+                }
+              }
+            }
+          }
         }
 
+        const handleNativeStop = () => {
+          window.removeEventListener('android-screen-share-stopped', handleNativeStop);
+          void stopScreenShareInternal();
+        };
+        window.addEventListener('android-screen-share-stopped', handleNativeStop);
+
         videoTrack.onended = () => {
+          window.removeEventListener('android-screen-share-stopped', handleNativeStop);
           void stopScreenShareInternal();
         };
 
@@ -1029,3 +1174,5 @@ export function formatMediaError(cause: unknown): string {
   }
   return cause instanceof Error ? cause.message : 'Falha ao controlar o dispositivo de mídia.';
 }
+
+

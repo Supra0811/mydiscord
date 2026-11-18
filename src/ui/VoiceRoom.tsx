@@ -384,7 +384,6 @@ function ParticipantTile({
         {participant.muted && <MicOff size={13} className="tileBadgeIcon muted" />}
         {participant.deafened && <HeadphoneOff size={13} className="tileBadgeIcon muted" />}
       </div>
-
       {isMaximized && <div className="maximizeHint">Clique para restaurar</div>}
     </div>
   );
