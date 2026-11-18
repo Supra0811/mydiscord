@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "979494273507",
+    "firebase_url": "https://mensagens-8683c-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "mensagens-8683c",
+    "storage_bucket": "mensagens-8683c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:979494273507:android:1087a27cb9cc9e50f820d6",
+        "android_client_info": {
+          "package_name": "com.meudiscord.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "979494273507-a003gk5bhfa06p92uhi6t4prr4vv9orn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.meudiscord.app",
+            "certificate_hash": "665007ec93bd1060b4db176a01aba917a17473c6"
+          }
+        },
+        {
+          "client_id": "979494273507-e0ee5hdbu80ggk1oi814o2vd4hphrkr3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVWGJCno2mH6dgMuAgjzopUMTwsOZ8AWo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "979494273507-e0ee5hdbu80ggk1oi814o2vd4hphrkr3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
