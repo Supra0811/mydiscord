@@ -1,0 +1,52 @@
+{
+  "name": "meu-discord-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicativo desktop do Meu Discord para Windows e macOS",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg zip"
+  },
+  "devDependencies": {
+    "electron": "^45.3.3",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.meudiscord.desktop",
+    "productName": "Meu Discord",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "icon": "build/icon.icns",
+      "target": ["dmg", "zip"],
+      "extendInfo": {
+        "NSCameraUsageDescription": "O Meu Discord usa a câmera nas chamadas de vídeo.",
+        "NSMicrophoneUsageDescription": "O Meu Discord usa o microfone nas chamadas de voz e vídeo.",
+        "NSDesktopFolderUsageDescription": "O Meu Discord pode compartilhar uma janela ou tela durante uma chamada."
+      }
+    },
+    "dmg": {
+      "title": "Meu Discord ${version}"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Meu Discord"
+    }
+  }
+}

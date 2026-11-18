@@ -1,0 +1,45 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function imageType() {
+      return request.resource != null
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif|avif)');
+    }
+    function attachmentType() {
+      return imageType()
+        || (request.resource != null && request.resource.contentType in ['video/mp4', 'video/webm', 'video/quicktime']);
+    }
+    function serverMember(serverId) {
+      return signedIn()
+        && request.auth.uid in firestore.get(/databases/(default)/documents/servers/$(serverId)).data.memberIds;
+    }
+    function dmParticipant(conversationId) {
+      return signedIn()
+        && request.auth.uid in firestore.get(/databases/(default)/documents/dms/$(conversationId)).data.participantIds;
+    }
+
+    match /profilePictures/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && imageType() && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /serverUploads/{serverId}/{channelId}/{uid}/{messageId}/{fileName} {
+      allow read: if serverMember(serverId);
+      allow create: if serverMember(serverId) && request.auth.uid == uid
+        && attachmentType() && request.resource.size <= 50 * 1024 * 1024;
+      allow update: if false;
+      allow delete: if serverMember(serverId) && request.auth.uid == uid;
+    }
+
+    match /dmUploads/{conversationId}/{uid}/{messageId}/{fileName} {
+      allow read: if dmParticipant(conversationId);
+      allow create: if dmParticipant(conversationId) && request.auth.uid == uid
+        && attachmentType() && request.resource.size <= 50 * 1024 * 1024;
+      allow update: if false;
+      allow delete: if dmParticipant(conversationId) && request.auth.uid == uid;
+    }
+  }
+}

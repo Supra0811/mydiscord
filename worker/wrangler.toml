@@ -1,0 +1,12 @@
+name = "broken-bread-a773"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "mensagens-8683c"
+LIVEKIT_URL = "wss://mydiscord-gusxbzga.livekit.cloud"
+SUPABASE_URL = "https://okpzbvwqloihpdmdzimd.supabase.co"
+SUPABASE_BUCKET = "MyDiscord"
+
+[triggers]
+crons = []

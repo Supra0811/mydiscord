@@ -1,0 +1,893 @@
+﻿{
+  "name": "discord-realtime-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview" },
+  "dependencies": { "@livekit/components-react": "^2.9.0", "@livekit/components-styles": "^1.1.6", "firebase": "^11.0.0", "livekit-client": "^2.9.0", "lucide-react": "^0.468.0", "react": "^18.3.1", "react-dom": "^18.3.1", "zustand": "^5.0.2" },
+  "devDependencies": { "@types/react": "^18.3.12", "@types/react-dom": "^18.3.1", "@vitejs/plugin-react": "^4.3.4", "typescript": "~5.6.2", "vite": "^6.0.1" }
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\main.tsx ===
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { App } from './ui/App';
+import './ui/styles.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\vite-env.d.ts ===
+/// <reference types="vite/client" />
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\lib\auth.tsx ===
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail, signOut, type User } from 'firebase/auth';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db, googleProvider } from './firebase';
+import type { Profile } from './models';
+
+type AuthContextValue = { user: User|null; profile: Profile|null; loading: boolean; login: (email:string,password:string)=>Promise<void>; signup:(email:string,password:string)=>Promise<void>; google:()=>Promise<void>; resetPassword:(email:string)=>Promise<void>; logout:()=>Promise<void>; saveProfile:(username:string,displayName:string)=>Promise<void> };
+const AuthContext = createContext<AuthContextValue|null>(null);
+export function AuthProvider({children}:{children:ReactNode}) {
+  const [user,setUser]=useState<User|null>(null); const [profile,setProfile]=useState<Profile|null>(null); const [loading,setLoading]=useState(true);
+  useEffect(()=>onAuthStateChanged(auth,u=>{setUser(u);setLoading(true);if(!u){setProfile(null);setLoading(false);}}),[]);
+  useEffect(()=>{if(!user){setProfile(null);return;}return onSnapshot(doc(db,'users',user.uid),snap=>{setProfile(snap.exists()?snap.data() as Profile:null);setLoading(false);},()=>setLoading(false));},[user]);
+  const saveProfile=async(username:string,displayName:string)=>{const normalized=username.trim().toLowerCase(); if(!/^[a-z0-9_]{3,24}$/.test(normalized))throw new Error('Use de 3 a 24 caracteres: letras, nÃºmeros e _.'); const current=auth.currentUser;if(!current)throw new Error('SessÃ£o expirada.'); const ref=doc(db,'usernames',normalized); const existing=await getDoc(ref); if(existing.exists()&&existing.data().uid!==current.uid)throw new Error('Esse username jÃ¡ estÃ¡ em uso.'); await setDoc(ref,{uid:current.uid,createdAt:serverTimestamp()}); await setDoc(doc(db,'users',current.uid),{uid:current.uid,username:normalized,usernameLower:normalized,displayName:displayName.trim()||normalized,photoURL:current.photoURL,status:'online',createdAt:serverTimestamp()},{merge:true});};
+  return <AuthContext.Provider value={{user,profile,loading,login:async(e,p)=>{await signInWithEmailAndPassword(auth,e,p);},signup:async(e,p)=>{await createUserWithEmailAndPassword(auth,e,p);},google:async()=>{await signInWithPopup(auth,googleProvider);},resetPassword:async(email)=>{await sendPasswordResetEmail(auth,email.trim());},logout:async()=>{await signOut(auth);},saveProfile}}>{children}</AuthContext.Provider>;
+}
+export const useAuth=()=>{const context=useContext(AuthContext);if(!context)throw new Error('useAuth precisa de AuthProvider');return context;};
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\lib\callState.ts ===
+export const CALL_STALE_AFTER_MS = 90_000;
+export const CALL_HEARTBEAT_INTERVAL_MS = 25_000;
+
+export type CallState = {
+  callId: string;
+  callerId: string;
+  kind: 'audio' | 'video';
+  status: 'ringing' | 'accepted' | 'declined' | 'ended';
+  createdAt?: unknown;
+  heartbeatAt?: unknown;
+};
+
+function timestampMillis(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
+export function isCallStale(call: CallState | null | undefined, now = Date.now()): boolean {
+  if (!call || !['ringing', 'accepted'].includes(call.status)) return false;
+  const lastActivity = timestampMillis(call.heartbeatAt) || timestampMillis(call.createdAt);
+  return lastActivity > 0 && now - lastActivity > CALL_STALE_AFTER_MS;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\lib\firebase.ts ===
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+
+const config = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
+if (!config.apiKey || !config.projectId) console.warn('Configure as variÃ¡veis Firebase em .env.local.');
+const app = initializeApp(config);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+export const googleProvider = new GoogleAuthProvider();
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\lib\models.ts ===
+import type { Timestamp } from 'firebase/firestore';
+export interface Profile { uid: string; username: string; usernameLower: string; displayName: string; photoURL: string | null; photoPath?: string; status: 'online'|'idle'|'dnd'|'offline'; createdAt: Timestamp; }
+export interface Server { id: string; name: string; iconURL?: string; ownerId: string; memberIds: string[]; adminIds?: string[]; inviteCode?: string; createdAt: Timestamp; }
+export interface Channel { id: string; serverId: string; name: string; type: 'text'|'voice'; category: string; position: number; lastMessageAt?: Timestamp; lastMessageSenderId?: string; lastMessagePreview?: string; lastMessageId?: string; }
+export interface MessageAttachment { url: string; path: string; name: string; contentType: string; size: number; }
+export interface ChatMessage { id: string; authorId: string; authorName: string; authorUsername?: string; authorPhoto?: string|null; text: string; attachments?: MessageAttachment[]; createdAt: Timestamp; }
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\lib\notificationSounds.ts ===
+let audioContext: AudioContext | null = null;
+let ringtoneTimer: number | null = null;
+let activeRingtoneKey: string | null = null;
+let notificationsMuted = false;
+let previousMutedState = false;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!audioContext) {
+    const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return null;
+    audioContext = new AudioContextConstructor();
+  }
+  return audioContext;
+}
+
+function playSequence(notes: Array<{ frequency: number; delay: number; duration: number }>, volume = 0.07) {
+  if (notificationsMuted) return;
+  const context = getAudioContext();
+  if (!context) return;
+  const play = () => {
+    const start = context.currentTime;
+    for (const note of notes) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const at = start + note.delay;
+      oscillator.type = 'sine';
+      oscillator.frequency.value = note.frequency;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(volume, at + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + note.duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(at);
+      oscillator.stop(at + note.duration + 0.02);
+    }
+  };
+  if (context.state === 'running') play();
+  else void context.resume().then(play).catch(() => undefined);
+}
+
+export function enableNotificationAudio(): () => void {
+  const unlock = () => {
+    const context = getAudioContext();
+    if (context?.state === 'suspended') void context.resume().catch(() => undefined);
+  };
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('touchstart', unlock, true);
+  window.addEventListener('keydown', unlock, true);
+  return () => {
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('touchstart', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+  };
+}
+
+export function playMessageNotification() {
+  playSequence([
+    { frequency: 740, delay: 0, duration: 0.11 },
+    { frequency: 988, delay: 0.09, duration: 0.15 },
+  ], 0.16);
+}
+
+export function testNotificationSounds() {
+  playMessageNotification();
+  window.setTimeout(() => playSequence([
+    { frequency: 587, delay: 0, duration: 0.24 },
+    { frequency: 784, delay: 0.29, duration: 0.24 },
+    { frequency: 587, delay: 0.58, duration: 0.24 },
+  ], 0.2), 500);
+}
+
+export function startIncomingCallRingtone(key: string) {
+  if (activeRingtoneKey === key) return;
+  stopIncomingCallRingtone();
+  activeRingtoneKey = key;
+  const ring = () => playSequence([
+    { frequency: 660, delay: 0, duration: 0.22 },
+    { frequency: 880, delay: 0.27, duration: 0.22 },
+    { frequency: 660, delay: 0.54, duration: 0.22 },
+  ], 0.2);
+  ring();
+  ringtoneTimer = window.setInterval(ring, 2600);
+}
+
+export function stopIncomingCallRingtone() {
+  if (ringtoneTimer !== null) window.clearInterval(ringtoneTimer);
+  ringtoneTimer = null;
+  activeRingtoneKey = null;
+}
+
+export function muteNotificationSounds() {
+  previousMutedState = notificationsMuted;
+  notificationsMuted = true;
+}
+
+export function unmuteNotificationSounds() {
+  notificationsMuted = previousMutedState;
+  previousMutedState = false;
+}
+
+export function areNotificationSoundsMuted() {
+  return notificationsMuted;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\lib\uploads.ts ===
+import type { User } from 'firebase/auth';
+import type { MessageAttachment } from './models';
+
+export const MAX_MESSAGE_FILES = 5;
+export const MAX_MESSAGE_BATCH_BYTES = 50 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
+const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+
+function mediaEndpoint(path: string) {
+  const tokenUrl = import.meta.env.VITE_VOICE_TOKEN_URL as string | undefined;
+  if (!tokenUrl) throw new Error('Configure VITE_VOICE_TOKEN_URL para habilitar anexos.');
+  return `${new URL(tokenUrl).origin}${path}`;
+}
+
+export function validateMessageFile(file: File): string | null {
+  if (IMAGE_TYPES.has(file.type)) return file.size <= MAX_IMAGE_BYTES ? null : `${file.name}: imagens podem ter atÃ© 10 MB.`;
+  if (VIDEO_TYPES.has(file.type)) return file.size <= MAX_VIDEO_BYTES ? null : `${file.name}: vÃ­deos podem ter atÃ© 50 MB.`;
+  return `${file.name}: formato nÃ£o suportado. Use JPG, PNG, WebP, GIF, AVIF, MP4, WebM ou MOV.`;
+}
+
+async function uploadFiles(user: User, files: File[], fields: Record<string, string>): Promise<MessageAttachment[]> {
+  const idToken = await user.getIdToken();
+  const form = new FormData();
+  files.forEach(file => form.append('files', file));
+  Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+  const response = await fetch(mediaEndpoint('/media/upload'), {
+    method: 'POST', headers: { Authorization: `Bearer ${idToken}` }, body: form,
+  });
+  const data = await response.json() as { attachments?: MessageAttachment[]; error?: string };
+  if (!response.ok || !data.attachments) throw new Error(data.error || 'NÃ£o foi possÃ­vel enviar o arquivo.');
+  return data.attachments;
+}
+
+export async function uploadMessageFiles(files: File[], user: User, messageId: string, target: { type: 'server'; serverId: string; channelId: string } | { type: 'dm'; conversationId: string }): Promise<MessageAttachment[]> {
+  const uploaded: MessageAttachment[] = [];
+  try {
+    const batchBytes = files.reduce((sum, file) => sum + file.size, 0);
+    if (batchBytes > MAX_MESSAGE_BATCH_BYTES) throw new Error('O total de anexos por mensagem pode ter atÃ© 50 MB.');
+    for (const file of files) {
+      const invalid = validateMessageFile(file);
+      if (invalid) throw new Error(invalid);
+      // Validate the full batch before sending it; the Worker scans storage once per message.
+    }
+    uploaded.push(...await uploadFiles(user, files, target.type === 'server'
+      ? { scope: 'server', serverId: target.serverId, channelId: target.channelId, messageId }
+      : { scope: 'dm', conversationId: target.conversationId, messageId }));
+    return uploaded;
+  } catch (error) {
+    await removeUploadedFiles(uploaded, user);
+    throw error;
+  }
+}
+
+export async function removeUploadedFiles(files: MessageAttachment[], user: User): Promise<void> {
+  if (!files.length) return;
+  try {
+    const idToken = await user.getIdToken();
+    await fetch(mediaEndpoint('/media/delete'), {
+      method: 'POST', headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: files.map(file => file.path) }),
+    });
+  } catch { /* best effort cleanup */ }
+}
+
+export function validateAvatarFile(file: File): string | null {
+  if (!IMAGE_TYPES.has(file.type)) return 'Use uma imagem JPG, PNG, WebP, GIF ou AVIF.';
+  if (file.size > 5 * 1024 * 1024) return 'A foto de perfil pode ter atÃ© 5 MB.';
+  return null;
+}
+
+export async function uploadProfileImage(file: File, user: User): Promise<MessageAttachment> {
+  const invalid = validateAvatarFile(file);
+  if (invalid) throw new Error(invalid);
+  const [uploaded] = await uploadFiles(user, [file], { scope: 'profile' });
+  if (!uploaded) throw new Error('O Worker nÃ£o retornou a foto enviada.');
+  return uploaded;
+}
+
+export async function deleteMediaObject(path: string, user: User): Promise<void> {
+  await removeUploadedFiles([{ path, url: '', name: '', contentType: '', size: 0 }], user);
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\store\chat.ts ===
+import { create } from 'zustand';
+import type { Channel, Server } from '../lib/models';
+type State={server:Server|null;channel:Channel|null;setServer:(server:Server|null)=>void;setChannel:(channel:Channel|null)=>void};
+export const useChatStore=create<State>(set=>({server:null,channel:null,setServer:server=>set({server,channel:null}),setChannel:channel=>set({channel})}));
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\App.tsx ===
+import { useEffect, useRef, useState } from 'react';
+import { Bell, ChevronDown, Hash, Headphones, Menu, MessageCircle, Plus, Settings, Users, Volume2, X } from 'lucide-react';
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { AuthProvider, useAuth } from '../lib/auth';
+import { db } from '../lib/firebase';
+import type { Channel, Server } from '../lib/models';
+import { useChatStore } from '../store/chat';
+import { Chat } from './Chat';
+import { VoiceRoom } from './VoiceRoom';
+import { DmChat } from './DmChat';
+import { Avatar } from './Avatar';
+import { deleteMediaObject, uploadProfileImage } from '../lib/uploads';
+import { enableNotificationAudio, playMessageNotification, startIncomingCallRingtone, stopIncomingCallRingtone, testNotificationSounds } from '../lib/notificationSounds';
+import { isCallStale } from '../lib/callState';
+
+type CallInfo = { callId:string; callerId:string; kind:'audio'|'video'; status:'ringing'|'accepted'|'declined'|'ended' };
+type DirectConversation = { id:string; participantIds:string[]; participantNames:Record<string,string>; participantPhotos?:Record<string,string|null>; activeCall?:CallInfo; createdAt?:{toMillis?:()=>number}; lastMessageAt?:{toMillis?:()=>number}; lastMessageId?:string; lastMessageSenderId?:string; lastMessagePreview?:string };
+
+export function App(){return <AuthProvider><Workspace/></AuthProvider>}
+
+function Workspace(){
+ const {user,profile,loading,login,signup,google,resetPassword,logout,saveProfile}=useAuth();
+ const [servers,setServers]=useState<Server[]>([]),[channels,setChannels]=useState<Channel[]>([]),[directs,setDirects]=useState<DirectConversation[]>([]),[channelsByServer,setChannelsByServer]=useState<Record<string,Channel[]>>({});
+ const [activeDm,setActiveDm]=useState<DirectConversation|null>(null),[error,setError]=useState(''),[showMembers,setShowMembers]=useState(true),[dmReadAt,setDmReadAt]=useState<Record<string,number>>({}),[dmReadMessageId,setDmReadMessageId]=useState<Record<string,string>>({}),[channelReadAt,setChannelReadAt]=useState<Record<string,number>>({}),[channelReadMessageId,setChannelReadMessageId]=useState<Record<string,string>>({}),[liveNotice,setLiveNotice]=useState<DirectConversation|null>(null),[channelNotice,setChannelNotice]=useState<{serverId:string;channelId:string;serverName:string;channelName:string;preview:string}|null>(null),[browserPermission,setBrowserPermission]=useState(()=>typeof Notification==='undefined'?'unsupported':Notification.permission);
+ const [showCreate,setShowCreate]=useState(false),[showSettings,setShowSettings]=useState(false),[showServerSettings,setShowServerSettings]=useState(false),[mobileMenuOpen,setMobileMenuOpen]=useState(false);
+ const processedInvite=useRef('');
+ const activeDmRef=useRef<DirectConversation|null>(null);activeDmRef.current=activeDm;
+ const dmIdsKey=directs.map(item=>item.id).sort().join('|');
+ const serverIdsKey=servers.map(item=>item.id).sort().join('|');
+ const {server,channel,setServer,setChannel}=useChatStore();
+  const activeChannelKeyRef=useRef('');activeChannelKeyRef.current=server&&channel?`${server.id}/${channel.id}`:'';
+
+ useEffect(()=>{const accent=localStorage.getItem('chat-accent')||'#5865f2';document.documentElement.style.setProperty('--accent',accent);},[]);
+ useEffect(()=>{if(!user)return;return onSnapshot(query(collection(db,'servers'),where('memberIds','array-contains',user.uid)),snap=>setServers(snap.docs.map(d=>({id:d.id,...d.data()} as Server))),e=>setError(`NÃ£o foi possÃ­vel carregar os servidores: ${message(e)}`));},[user]);
+ useEffect(()=>{if(!user)return;let initialized=false;return onSnapshot(query(collection(db,'dms'),where('participantIds','array-contains',user.uid),limit(50)),snap=>{const items=snap.docs.map(d=>({id:d.id,...d.data()} as DirectConversation));if(initialized){for(const change of snap.docChanges()){if(change.type!=='modified')continue;const dm={id:change.doc.id,...change.doc.data()} as DirectConversation;if(dm.lastMessageSenderId===user.uid||!dm.lastMessageAt||activeDmRef.current?.id===dm.id)continue;playMessageNotification();setLiveNotice(dm);if(typeof Notification!=='undefined'&&Notification.permission==='granted'){const otherId=dm.participantIds.find(id=>id!==user.uid)||'';const notification=new Notification(dm.participantNames?.[otherId]||'Nova mensagem',{body:dm.lastMessagePreview||'Enviou uma mensagem'});notification.onclick=()=>{window.focus();setActiveDm(dm);setServer(null);setChannel(null);setLiveNotice(null)}}}}initialized=true;setDirects(items)},e=>setError(`NÃ£o foi possÃ­vel carregar as DMs: ${message(e)}`));},[user,setChannel,setServer]);
+ useEffect(()=>{if(!user||!serverIdsKey){setChannelsByServer({});return}setChannelsByServer({});const initialized=new Set<string>();const unsubs=servers.map(item=>onSnapshot(collection(db,'servers',item.id,'channels'),snap=>{const serverChannels=snap.docs.map(d=>({id:d.id,...d.data()} as Channel));setChannelsByServer(current=>({...current,[item.id]:serverChannels}));if(initialized.has(item.id)){for(const change of snap.docChanges()){if(change.type!=='modified')continue;const channelDoc={id:change.doc.id,...change.doc.data()} as Channel;if(channelDoc.lastMessageSenderId===user.uid||!channelDoc.lastMessageAt)continue;if(activeChannelKeyRef.current===`${item.id}/${channelDoc.id}`)continue;playMessageNotification();const notice={serverId:item.id,channelId:channelDoc.id,serverName:item.name,channelName:channelDoc.name,preview:channelDoc.lastMessagePreview||'Nova mensagem'};setChannelNotice(notice);if(typeof Notification!=='undefined'&&Notification.permission==='granted'){const notification=new Notification(`${item.name} Â· #${channelDoc.name}`,{body:notice.preview});notification.onclick=()=>{window.focus();setActiveDm(null);setServer(item);setChannel(channelDoc);setChannelNotice(null)}}}}initialized.add(item.id)},error=>setError(`NÃ£o foi possÃ­vel acompanhar os canais: ${message(error)}`)));return()=>unsubs.forEach(unsubscribe=>unsubscribe())},[user?.uid,serverIdsKey]);
+ const channelReadKeys=Object.values(channelsByServer).flat().map(item=>`${item.serverId}/${item.id}`).sort().join('|');
+ useEffect(()=>{if(!user||!channelReadKeys){setChannelReadAt({});setChannelReadMessageId({});return}const unsubs=channelReadKeys.split('|').map(key=>{const [serverId,channelId]=key.split('/');return onSnapshot(doc(db,'servers',serverId,'channels',channelId,'readStatus',user.uid),snap=>{const data=snap.data();const value=data?.lastReadAt?.toMillis?.()||0;const messageId=typeof data?.lastReadMessageId==='string'?data.lastReadMessageId:'';setChannelReadAt(current=>current[key]===value?current:{...current,[key]:value});setChannelReadMessageId(current=>current[key]===messageId?current:{...current,[key]:messageId})})});return()=>unsubs.forEach(unsubscribe=>unsubscribe())},[user?.uid,channelReadKeys]);
+ useEffect(()=>{if(!user||!dmIdsKey){setDmReadAt({});setDmReadMessageId({});return}const unsubs=dmIdsKey.split('|').map(id=>onSnapshot(doc(db,'dms',id,'readStatus',user.uid),snap=>{const data=snap.data();const value=data?.lastReadAt?.toMillis?.()||0;const messageId=typeof data?.lastReadMessageId==='string'?data.lastReadMessageId:'';setDmReadAt(current=>current[id]===value?current:{...current,[id]:value});setDmReadMessageId(current=>current[id]===messageId?current:{...current,[id]:messageId})}));return()=>unsubs.forEach(unsubscribe=>unsubscribe())},[user?.uid,dmIdsKey]);
+ useEffect(()=>{if(!server)return;const latest=servers.find(item=>item.id===server.id);if(latest&&latest!==server)setServer(latest)},[servers,server?.id,setServer]);
+ useEffect(()=>{if(!server){setChannels([]);return;}return onSnapshot(collection(db,'servers',server.id,'channels'),snap=>setChannels(snap.docs.map(d=>({id:d.id,...d.data()} as Channel)).sort((a,b)=>a.position-b.position)),e=>setError(`NÃ£o foi possÃ­vel carregar os canais: ${message(e)}`));},[server]);
+ useEffect(()=>enableNotificationAudio(),[]);
+ useEffect(()=>{const incoming=directs.find(item=>item.activeCall?.status==='ringing'&&item.activeCall.callerId!==user?.uid&&!isCallStale(item.activeCall));if(incoming?.activeCall)startIncomingCallRingtone(`${incoming.id}:${incoming.activeCall.callId}`);else stopIncomingCallRingtone()},[directs,user?.uid]);
+ useEffect(()=>()=>stopIncomingCallRingtone(),[]);
+ useEffect(()=>{if(!user||!profile)return;const params=new URLSearchParams(window.location.search);const invite=params.get('serverInvite');if(!invite||processedInvite.current===invite)return;processedInvite.current=invite;const dot=invite.indexOf('.');if(dot<1){setError('Este link de convite Ã© invÃ¡lido.');return;}const serverId=invite.slice(0,dot),code=invite.slice(dot+1);void(async()=>{const joinRef=doc(db,'servers',serverId,'joinRequests',user.uid);try{await setDoc(joinRef,{inviteCode:code,createdAt:serverTimestamp()});await updateDoc(doc(db,'servers',serverId),{memberIds:arrayUnion(user.uid)});await deleteDoc(joinRef).catch(()=>undefined);params.delete('serverInvite');const suffix=params.toString();window.history.replaceState({},'',`${window.location.pathname}${suffix?`?${suffix}`:''}${window.location.hash}`);setError('VocÃª entrou no servidor pelo convite.');}catch(cause){await deleteDoc(joinRef).catch(()=>undefined);setError(`NÃ£o foi possÃ­vel aceitar o convite: ${message(cause)}`)}})();},[user,profile]);
+
+ if(loading)return <div className="loading">Conectandoâ€¦</div>;
+ if(!user)return <Login onLogin={login} onSignup={signup} onGoogle={google} onResetPassword={resetPassword} error={error} setError={setError}/>;
+ if(!profile)return <Onboard save={saveProfile} error={error} setError={setError}/>;
+
+ const incomingCall=directs.find(d=>d.activeCall?.status==='ringing'&&d.activeCall.callerId!==user.uid&&!isCallStale(d.activeCall));
+  const sortedDirects=[...directs].sort((a,b)=>timestampMillis(b.lastMessageAt||b.createdAt)-timestampMillis(a.lastMessageAt||a.createdAt));
+ const chooseHome=()=>{setActiveDm(null);setServer(null);setChannel(null);setMobileMenuOpen(false)};
+  const enableBrowserNotifications=async()=>{if(typeof Notification==='undefined'){setError('Este navegador nÃ£o oferece notificaÃ§Ãµes.');return}try{const permission=await Notification.requestPermission();setBrowserPermission(permission);if(permission!=='granted')setError('As notificaÃ§Ãµes foram bloqueadas pelo navegador.')}catch{setError('NÃ£o foi possÃ­vel ativar as notificaÃ§Ãµes do navegador.')}};
+ const chooseServer=(item:Server)=>{setActiveDm(null);setServer(item);setMobileMenuOpen(false)};
+ const openDm=async()=>{const input=prompt('Digite o username da pessoa (ex.: joao_faria)');if(!input?.trim())return;try{setError('');const username=input.trim().replace(/^@/,'').toLowerCase();const usernameSnap=await getDoc(doc(db,'usernames',username));if(!usernameSnap.exists())throw new Error('NÃ£o encontrei esse username.');const otherUid=usernameSnap.data().uid as string;if(otherUid===user.uid)throw new Error('VocÃª nÃ£o pode iniciar uma conversa consigo mesmo.');const otherSnap=await getDoc(doc(db,'users',otherUid));if(!otherSnap.exists())throw new Error('O perfil dessa pessoa nÃ£o foi encontrado.');const other=otherSnap.data();const existing=directs.find(d=>d.participantIds.includes(otherUid));let conversation=existing;if(!conversation){const participantNames:Record<string,string>={[user.uid]:profile.displayName,[otherUid]:String(other.displayName||username)};const participantPhotos:Record<string,string|null>={[user.uid]:profile.photoURL,[otherUid]:(other.photoURL as string|null)||null};const ref=await addDoc(collection(db,'dms'),{participantIds:[user.uid,otherUid],participantNames,participantPhotos,createdAt:serverTimestamp()});conversation={id:ref.id,participantIds:[user.uid,otherUid],participantNames,participantPhotos};}setServer(null);setChannel(null);setActiveDm(conversation);setMobileMenuOpen(false);}catch(e){setError(message(e));}};
+ const createChannel=async(type:'text'|'voice')=>{if(!server)return;const name=prompt(type==='voice'?'Nome da sala de voz':'Nome do canal de texto');if(!name?.trim())return;try{const id=crypto.randomUUID();await setDoc(doc(db,'servers',server.id,'channels',id),{name:name.trim(),serverId:server.id,type,category:type==='voice'?'Canais de voz':'Canais de texto',position:channels.length});}catch(e){setError(`NÃ£o foi possÃ­vel criar o canal: ${message(e)}`)}};
+ const createServer=async(name:string)=>{try{setError('');const inviteCode=crypto.randomUUID().replace(/-/g,'');const ref=await addDoc(collection(db,'servers'),{name:name.trim(),ownerId:user.uid,memberIds:[user.uid],adminIds:[],inviteCode,createdAt:serverTimestamp()});const newServer={id:ref.id,name:name.trim(),ownerId:user.uid,memberIds:[user.uid],adminIds:[],inviteCode,createdAt:null as never} as Server;setActiveDm(null);setServer(newServer);setChannel(null);setShowCreate(false);setMobileMenuOpen(false);try{await setDoc(doc(db,'servers',ref.id,'channels','general'),{name:'geral',serverId:ref.id,type:'text',category:'Canais de texto',position:0});}catch(e){setError(`Servidor criado, mas nÃ£o consegui criar o canal inicial: ${message(e)}`)}}catch(e){setError(`NÃ£o foi possÃ­vel criar o servidor: ${message(e)}`)}};
+ const generateInvite=async()=>{if(!server)return '';let code=server.inviteCode;if(!code){code=crypto.randomUUID().replace(/-/g,'');await updateDoc(doc(db,'servers',server.id),{inviteCode:code});}return `${window.location.origin}/?serverInvite=${encodeURIComponent(`${server.id}.${code}`)}`;};
+ const regenerateInvite=async()=>{if(!server)return '';const code=crypto.randomUUID().replace(/-/g,'');await updateDoc(doc(db,'servers',server.id),{inviteCode:code});return `${window.location.origin}/?serverInvite=${encodeURIComponent(`${server.id}.${code}`)}`;};
+ const leaveServer=async()=>{if(!server||server.ownerId===user.uid)return;try{await updateDoc(doc(db,'servers',server.id),{memberIds:arrayRemove(user.uid),adminIds:arrayRemove(user.uid)});setShowServerSettings(false);chooseHome()}catch(e){setError(`NÃ£o foi possÃ­vel sair do servidor: ${message(e)}`)}};
+ const deleteServer=async()=>{if(!server||server.ownerId!==user.uid)return;let stage='carregar canais';try{setError('');const serverRef=doc(db,'servers',server.id);const channelSnap=await getDocs(collection(db,'servers',server.id,'channels'));for(const channelDoc of channelSnap.docs){stage=`carregar mensagens de #${String(channelDoc.data().name||channelDoc.id)}`;const messagesRef=collection(db,'servers',server.id,'channels',channelDoc.id,'messages');while(true){const page=await getDocs(query(messagesRef,limit(450)));if(page.empty)break;stage=`apagar mensagens de #${String(channelDoc.data().name||channelDoc.id)}`;const batch=writeBatch(db);page.docs.forEach(item=>batch.delete(item.ref));await batch.commit()}stage=`apagar canal #${String(channelDoc.data().name||channelDoc.id)}`;await deleteDoc(channelDoc.ref)}stage='carregar pedidos de entrada';const requestsRef=collection(db,'servers',server.id,'joinRequests');while(true){const page=await getDocs(query(requestsRef,limit(450)));if(page.empty)break;stage='apagar pedidos de entrada';const batch=writeBatch(db);page.docs.forEach(item=>batch.delete(item.ref));await batch.commit()}stage='apagar servidor';await deleteDoc(serverRef);setShowServerSettings(false);chooseHome()}catch(e){setError(`Falha ao ${stage}: ${message(e)}. Publique as regras atualizadas do Firestore e tente novamente.`)}};
+ const changeAdmin=async(memberUid:string,makeAdmin:boolean)=>{if(!server||server.ownerId!==user.uid)return;try{await updateDoc(doc(db,'servers',server.id),{adminIds:makeAdmin?arrayUnion(memberUid):arrayRemove(memberUid)})}catch(e){setError(`NÃ£o foi possÃ­vel alterar o cargo: ${message(e)}`)}};
+ const saveSettings=async(displayName:string,accent:string)=>{await updateDoc(doc(db,'users',user.uid),{displayName:displayName.trim()});localStorage.setItem('chat-accent',accent);document.documentElement.style.setProperty('--accent',accent);};
+ const uploadAvatar=async(file:File)=>{const uploaded=await uploadProfileImage(file,user);try{await updateDoc(doc(db,'users',user.uid),{photoURL:uploaded.url,photoPath:uploaded.path});if(profile.photoPath)await deleteMediaObject(profile.photoPath,user).catch(()=>undefined)}catch(error){await deleteMediaObject(uploaded.path,user).catch(()=>undefined);throw error}};
+
+ return <main className="shell">
+  {mobileMenuOpen&&<button className="mobileBackdrop" aria-label="Fechar navegaÃ§Ã£o" onClick={()=>setMobileMenuOpen(false)}/>}
+  <aside className="serverRail"><button className="homeIcon" title="Mensagens diretas" onClick={chooseHome}><img src="/brand-logo.png" alt="Meu Discord"/></button><div className="railDivider"/>{servers.map(item=><button key={item.id} title={item.name} className={`serverIcon ${server?.id===item.id?'selected':''}`} onClick={()=>chooseServer(item)}>{item.name.slice(0,2).toUpperCase()}</button>)}<button className="addServer" title="Criar servidor" onClick={()=>setShowCreate(true)}><Plus/></button></aside>
+  <aside className={`channelSide ${mobileMenuOpen?'mobileVisible':''}`}>{!server&&<header className="serverHeader">Mensagens diretas</header>}
+   {server?<><button className="serverHeaderButton" onClick={()=>setShowServerSettings(true)}><span>{server.name}</span><ChevronDown size={16}/></button><div className="channelList">{channels.map(item=>{const key=`${server.id}/${item.id}`;const lastMessageAt=timestampMillis(item.lastMessageAt);const readId=channelReadMessageId[key];const unread=item.type==='text'&&item.lastMessageSenderId!==user.uid&&(item.lastMessageId&&readId?item.lastMessageId!==readId:lastMessageAt>(channelReadAt[key]||0));return <button key={item.id} className={`channel ${channel?.id===item.id?'active':''}`} onClick={()=>{setActiveDm(null);setChannel(item);setChannelNotice(null);setMobileMenuOpen(false)}}>{item.type==='voice'?<Volume2 size={18}/>:<Hash size={18}/>}<span>{item.name}</span>{unread&&<i className="unreadDot" title="Mensagens nÃ£o lidas" aria-label="Mensagens nÃ£o lidas"/>}</button>})}</div><button className="addChannel" onClick={()=>void createChannel('text')}><Plus size={15}/> Adicionar canal de texto</button><button className="addChannel" onClick={()=>void createChannel('voice')}><Volume2 size={15}/> Criar sala de voz</button></>
+    :<div className="channelList"><button className={`channel ${!activeDm?'active':''}`} onClick={()=>{setActiveDm(null);setMobileMenuOpen(false)}}><Users size={18}/> Amigos</button><button className="channel" onClick={()=>{setActiveDm(null);setMobileMenuOpen(false)}}><MessageCircle size={18}/> Mensagens diretas</button><div className="muted sectionTitle">MENSAGENS DIRETAS</div>{sortedDirects.map(dm=>{const otherId=dm.participantIds.find(id=>id!==user.uid)!;const readId=dmReadMessageId[dm.id];const unread=dm.lastMessageSenderId!==user.uid&&(dm.lastMessageId&&readId?dm.lastMessageId!==readId:timestampMillis(dm.lastMessageAt)>((dmReadAt[dm.id]||0)));return <button key={dm.id} className={`channel ${activeDm?.id===dm.id?'active':''}`} onClick={()=>{setActiveDm(dm);setServer(null);setChannel(null);setLiveNotice(null);setMobileMenuOpen(false)}}><Avatar name={dm.participantNames?.[otherId]||'Conversa'} src={dm.participantPhotos?.[otherId]} className="dmAvatar"/><span>{dm.participantNames?.[otherId]||'Conversa'}</span>{unread&&<i className="unreadDot" title="Mensagens nÃ£o lidas" aria-label="Mensagens nÃ£o lidas"/>}</button>})}<button className="channel muted" onClick={()=>void openDm()}><Plus size={16}/> Iniciar conversa</button></div>}
+    <footer className="selfPanel"><Avatar name={profile.displayName} src={profile.photoURL}/><div className="selfText"><b>{profile.displayName}</b><small>#{profile.username}</small></div><button className="iconButton" title={browserPermission==='granted'?'NotificaÃ§Ãµes ativadas':'Ativar notificaÃ§Ãµes do navegador'} aria-label="Ativar notificaÃ§Ãµes do navegador" onClick={()=>void enableBrowserNotifications()}><Bell size={18}/></button><button className="iconButton" title="Testar sons de mensagem e ligaÃ§Ã£o" aria-label="Testar sons de mensagem e ligaÃ§Ã£o" onClick={testNotificationSounds}><Headphones size={18}/></button><button className="iconButton" title="ConfiguraÃ§Ãµes" aria-label="ConfiguraÃ§Ãµes" onClick={()=>setShowSettings(true)}><Settings size={18}/></button></footer>
+  </aside>
+  <section className="mainPanel"><button className="mobileNavToggle" aria-label="Abrir navegaÃ§Ã£o" onClick={()=>setMobileMenuOpen(true)}><Menu/></button>{activeDm?<DmChat conversation={activeDm} user={user} profile={profile}/>:channel?.type==='voice'?<VoiceRoom channel={channel} server={server!} user={user}/>:channel?<Chat channel={channel} user={user} profile={profile} onToggleMembers={()=>setShowMembers(v=>!v)}/>:<div className="emptyState"><div className="emptyLogo"><img src="/brand-logo.png" alt="Meu Discord"/></div><h2>Boas-vindas ao Meu Discord</h2><p>Selecione um canal ou crie um servidor para comeÃ§ar.</p><button className="primary" onClick={()=>setShowCreate(true)}>Criar servidor</button></div>}</section>
+  {showMembers&&channel?.type==='text'&&<aside className="members"><div className="muted sectionTitle">ONLINE â€” 1</div><div className="member"><Avatar name={profile.displayName} src={profile.photoURL} className="online"/><span>{profile.displayName}</span></div></aside>}
+  {incomingCall&&<button className="incomingCallToast" onClick={()=>{setActiveDm(incomingCall);setServer(null);setChannel(null)}}>{incomingCall.activeCall?.kind==='video'?'Chamada de vÃ­deo':'Chamada de voz'} recebida de {incomingCall.participantNames?.[incomingCall.activeCall?.callerId||'']||'alguÃ©m'} Â· abrir para atender</button>}
+  {liveNotice&&<button className="liveMessageNotice" onClick={()=>{setActiveDm(liveNotice);setServer(null);setChannel(null);setLiveNotice(null)}}>Nova mensagem de {(() => {const sender=liveNotice.lastMessageSenderId||'';return liveNotice.participantNames?.[sender]||'alguÃ©m'})()}<span>{liveNotice.lastMessagePreview||'Abrir conversa'}</span></button>}
+  {channelNotice&&<button className="liveMessageNotice channelMessageNotice" onClick={()=>{const targetServer=servers.find(item=>item.id===channelNotice.serverId);const targetChannel=(channelsByServer[channelNotice.serverId]||[]).find(item=>item.id===channelNotice.channelId);if(targetServer&&targetChannel){setActiveDm(null);setServer(targetServer);setChannel(targetChannel);setMobileMenuOpen(false)}setChannelNotice(null)}}>Nova mensagem em {channelNotice.serverName} Â· #{channelNotice.channelName}<span>{channelNotice.preview}</span></button>}
+  {showCreate&&<CreateServerDialog onClose={()=>setShowCreate(false)} onCreate={createServer}/>}
+  {showSettings&&<SettingsDialog displayName={profile.displayName} username={profile.username} photoURL={profile.photoURL} onClose={()=>setShowSettings(false)} onSave={saveSettings} onUploadAvatar={uploadAvatar} onLogout={logout}/>}
+  {showServerSettings&&server&&<ServerSettingsDialog server={server} userId={user.uid} onClose={()=>setShowServerSettings(false)} onInvite={generateInvite} onRegenerateInvite={regenerateInvite} onLeave={leaveServer} onDeleteServer={deleteServer} onChangeAdmin={changeAdmin}/>}
+  {error&&<button className="toast" onClick={()=>setError('')}>{error}<X size={14}/></button>}
+ </main>;
+}
+
+function message(e:unknown){return e instanceof Error?e.message:'NÃ£o foi possÃ­vel concluir. Tente novamente.'}
+function timestampMillis(value:unknown):number{if(typeof value==='number')return value;if(value&&typeof value==='object'&&'toMillis'in value&&typeof (value as {toMillis?:unknown}).toMillis==='function')return (value as {toMillis:()=>number}).toMillis();return 0}
+function Login({onLogin,onSignup,onGoogle,onResetPassword,error,setError}:{onLogin:(e:string,p:string)=>Promise<void>;onSignup:(e:string,p:string)=>Promise<void>;onGoogle:()=>Promise<void>;onResetPassword:(email:string)=>Promise<void>;error:string;setError:(s:string)=>void}){const [email,setEmail]=useState(''),[password,setPassword]=useState('');const [create,setCreate]=useState(false);const run=async(fn:()=>Promise<void>)=>{try{setError('');await fn()}catch(e){setError(message(e))}};const reset=async()=>{if(!email.trim()){setError('Digite seu email para receber o link de recuperaÃ§Ã£o.');return}try{setError('');await onResetPassword(email);setError('Email de recuperaÃ§Ã£o enviado. Verifique sua caixa de entrada e spam.')}catch(e){setError(message(e))}};return <div className="authPage"><div className="authCard"><div className="brandMark"><img src="/brand-logo.png" alt="Meu Discord"/></div><h1>Boas-vindas de volta!</h1><p>Estamos muito felizes em te ver novamente.</p><form onSubmit={e=>{e.preventDefault();void run(()=>create?onSignup(email,password):onLogin(email,password))}}><label>E-MAIL<input required type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>{!create&&<button className="textButton forgotPassword" type="button" onClick={()=>void reset()}>Esqueci minha senha</button>}<label>SENHA<input required minLength={6} type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<div className="formError">{error}</div>}<button className="primary full">{create?'Criar conta':'Entrar'}</button></form><button className="secondary full" onClick={()=>void run(onGoogle)}>Continuar com Google</button><small>{create?'JÃ¡ tem uma conta?':'Precisa de uma conta?'} <a onClick={()=>{setCreate(!create);setError('')}}>{create?'Entrar':'Cadastre-se'}</a></small></div></div>}
+function Onboard({save,error,setError}:{save:(u:string,d:string)=>Promise<void>;error:string;setError:(s:string)=>void}){const [username,setUsername]=useState(''),[display,setDisplay]=useState('');return <div className="authPage"><form className="authCard" onSubmit={async e=>{e.preventDefault();try{await save(username,display)}catch(err){setError(message(err))}}}><div className="brandMark"><img src="/brand-logo.png" alt="Meu Discord"/></div><h1>Escolha seu nome</h1><p>Seu username serÃ¡ Ãºnico e fÃ¡cil de encontrar.</p><label>USERNAME<input required minLength={3} maxLength={24} value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g,''))} placeholder="joao_faria"/></label><label>NOME DE EXIBIÃ‡ÃƒO<input value={display} onChange={e=>setDisplay(e.target.value)} placeholder="Como as pessoas verÃ£o vocÃª"/></label>{error&&<div className="formError">{error}</div>}<button className="primary full">Continuar</button></form></div>}
+
+function CreateServerDialog({onClose,onCreate}:{onClose:()=>void;onCreate:(name:string)=>Promise<void>}){const [name,setName]=useState('');return <div className="modalBackdrop" onClick={onClose}><form className="modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();if(name.trim())void onCreate(name.trim())}}><button type="button" className="modalClose" onClick={onClose} aria-label="Fechar"><X/></button><h2>Crie seu servidor</h2><p>Seu espaÃ§o para conversar com amigos.</p><label className="modalLabel">NOME DO SERVIDOR<input autoFocus maxLength={80} required value={name} onChange={e=>setName(e.target.value)} placeholder="Meu servidor"/></label><button className="primary full" disabled={!name.trim()}>Criar servidor</button></form></div>}
+
+function SettingsDialog({displayName,username,photoURL,onClose,onSave,onUploadAvatar,onLogout}:{displayName:string;username:string;photoURL:string|null;onClose:()=>void;onSave:(name:string,accent:string)=>Promise<void>;onUploadAvatar:(file:File)=>Promise<void>;onLogout:()=>Promise<void>}){const [name,setName]=useState(displayName),[accent,setAccent]=useState(localStorage.getItem('chat-accent')||'#5865f2'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false);const accents=['#5865f2','#23a559','#eb459e','#f0a020'];return <div className="modalBackdrop" onClick={onClose}><section className="settingsDialog" onClick={e=>e.stopPropagation()}><button className="modalClose" onClick={onClose} aria-label="Fechar"><X/></button><h2>ConfiguraÃ§Ãµes do perfil</h2><p>Personalize como sua conta aparece neste dispositivo.</p><div className="profilePhotoEditor"><Avatar name={displayName} src={photoURL} className="profilePhotoLarge"/><label className="secondary photoUpload">{uploading?'Enviando fotoâ€¦':'Alterar foto de perfil'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={uploading} onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{setError('');setUploading(true);await onUploadAvatar(file)}catch(err){setError(message(err))}finally{setUploading(false)}}}/></label></div><label className="modalLabel">NOME DE EXIBIÃ‡ÃƒO<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label><div className="settingsUsername">Username <b>@{username}</b></div><div className="modalLabel">COR DE DESTAQUE<div className="accentChoices">{accents.map(color=><button key={color} type="button" aria-label={`Selecionar cor ${color}`} className={`accentChoice ${accent===color?'chosen':''}`} style={{backgroundColor:color}} onClick={()=>setAccent(color)}/>)}</div></div>{error&&<div className="formError">{error}</div>}<div className="settingsActions"><button className="dangerButton" onClick={()=>void onLogout()}>Sair da conta</button><button className="primary" disabled={busy||!name.trim()} onClick={async()=>{try{setBusy(true);setError('');await onSave(name,accent);onClose()}catch(e){setError(message(e))}finally{setBusy(false)}}}>{busy?'Salvandoâ€¦':'Salvar'}</button></div></section></div>}
+
+function ServerSettingsDialog({server,userId,onClose,onInvite,onRegenerateInvite,onLeave,onDeleteServer,onChangeAdmin}:{server:Server;userId:string;onClose:()=>void;onInvite:()=>Promise<string>;onRegenerateInvite:()=>Promise<string>;onLeave:()=>Promise<void>;onDeleteServer:()=>Promise<void>;onChangeAdmin:(uid:string,makeAdmin:boolean)=>Promise<void>}){
+ const [members,setMembers]=useState<{uid:string;displayName:string;username:string;photoURL:string|null}[]>([]),[inviteUrl,setInviteUrl]=useState(''),[copied,setCopied]=useState(false),[error,setError]=useState(''),[confirmDelete,setConfirmDelete]=useState(false),[deleteName,setDeleteName]=useState(''),[deleting,setDeleting]=useState(false);
+ const isOwner=server.ownerId===userId,isAdmin=!!server.adminIds?.includes(userId),canInvite=isOwner||isAdmin;
+ useEffect(()=>{let active=true;void Promise.all(server.memberIds.map(async uid=>{try{const snap=await getDoc(doc(db,'users',uid));const data=snap.data();return{uid,displayName:String(data?.displayName||'UsuÃ¡rio'),username:String(data?.username||uid.slice(0,8)),photoURL:(data?.photoURL as string|null)||null}}catch{return{uid,displayName:'UsuÃ¡rio',username:uid.slice(0,8),photoURL:null}}})).then(items=>{if(active)setMembers(items)});return()=>{active=false}},[server.id,server.memberIds.join('|')]);
+ const copyInvite=async()=>{try{const url=server.inviteCode?`${window.location.origin}/?serverInvite=${encodeURIComponent(`${server.id}.${server.inviteCode}`)}`:await onInvite();setInviteUrl(url);await navigator.clipboard.writeText(url);setCopied(true)}catch(e){setError(message(e))}};
+ const rotateInvite=async()=>{try{const url=await onRegenerateInvite();setInviteUrl(url);await navigator.clipboard.writeText(url);setCopied(true)}catch(e){setError(message(e))}};
+ return <div className="modalBackdrop" onClick={onClose}><section className="serverSettingsDialog" onClick={e=>e.stopPropagation()}><button className="modalClose" onClick={onClose} aria-label="Fechar"><X/></button><h2>{server.name}</h2><p>ConfiguraÃ§Ãµes e membros do servidor</p><div className="serverSettingsSection"><h3>Convites</h3>{canInvite?<><div className="inviteActions"><button className="primary" onClick={()=>void copyInvite()}>{copied?'Link copiado':'Copiar link de convite'}</button><button className="secondary" onClick={()=>void rotateInvite()}>Gerar novo link</button></div>{inviteUrl&&<input className="inviteLink" readOnly value={inviteUrl}/>}<small>Gerar um novo link invalida o link anterior.</small></>:<p className="muted">Somente o dono ou um admin pode convidar pessoas.</p>}</div><div className="serverSettingsSection"><h3>Membros Â· {members.length}</h3><div className="serverMembers">{members.map(member=>{const owner=member.uid===server.ownerId,admin=!!server.adminIds?.includes(member.uid);return <div className="serverMemberRow" key={member.uid}><Avatar name={member.displayName} src={member.photoURL}/><div className="serverMemberInfo"><b>{member.displayName}</b><small>@{member.username}{owner?' Â· Dono':admin?' Â· Admin':''}</small></div>{isOwner&&!owner&&<button className={admin?'secondary':'primary'} onClick={()=>void onChangeAdmin(member.uid,!admin).catch(e=>setError(message(e)))}>{admin?'Remover admin':'Tornar admin'}</button>}</div>})}</div></div>{isOwner&&<div className="serverSettingsSection dangerSection"><h3>Apagar servidor</h3>{confirmDelete?<><p>Esta aÃ§Ã£o apaga permanentemente o servidor, seus canais e mensagens. Para confirmar, digite <b>{server.name}</b>.</p><input className="inviteLink" aria-label="Confirme o nome do servidor" value={deleteName} onChange={e=>setDeleteName(e.target.value)} disabled={deleting}/><div className="inviteActions"><button className="dangerButton" disabled={deleting||deleteName.trim()!==server.name} onClick={async()=>{setDeleting(true);setError('');try{await onDeleteServer()}catch(e){setError(message(e))}finally{setDeleting(false)}}}>{deleting?'Apagando servidorâ€¦':'Confirmar exclusÃ£o'}</button><button className="secondary" disabled={deleting} onClick={()=>{setConfirmDelete(false);setDeleteName('')}}>Cancelar</button></div></>:<><p>Apaga o servidor e todo o histÃ³rico de mensagens. Esta aÃ§Ã£o nÃ£o pode ser desfeita.</p><button className="dangerButton" onClick={()=>setConfirmDelete(true)}>Apagar servidor</button></>}</div>}{error&&<div className="formError">{error}</div>}<div className="settingsActions">{isOwner?<span className="muted">VocÃª Ã© o dono deste servidor.</span>:<button className="dangerButton" onClick={()=>void onLeave()}>Sair do servidor</button>}<button className="secondary" onClick={onClose}>Fechar</button></div></section></div>
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\Avatar.tsx ===
+export function Avatar({name,src,className=''}:{name:string;src?:string|null;className?:string}){
+ return <div className={`avatar ${className}`} aria-label={name}>{src?<img src={src} alt=""/>:name.slice(0,1).toUpperCase()}</div>;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\Chat.tsx ===
+import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react';
+import { collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { Hash, Paperclip, Send, Smile, Users, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import type { Channel, ChatMessage, MessageAttachment, Profile } from '../lib/models';
+import { db } from '../lib/firebase';
+import { MAX_MESSAGE_FILES, removeUploadedFiles, uploadMessageFiles, validateMessageFile } from '../lib/uploads';
+import { Avatar } from './Avatar';
+import { MessageAttachments } from './MessageAttachments';
+import { playMessageNotification } from '../lib/notificationSounds';
+import { GifPicker, type GiphyGif } from './GifPicker';
+import { UserProfileDialog } from './UserProfileDialog';
+
+export function Chat({channel,user,profile,onToggleMembers}:{channel:Channel;user:User;profile:Profile;onToggleMembers:()=>void}){
+ const [messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(''),[files,setFiles]=useState<File[]>([]),[error,setError]=useState(''),[sending,setSending]=useState(false),[selectedProfile,setSelectedProfile]=useState<{uid:string;name:string;username:string;photo:string|null}|null>(null);
+ const end=useRef<HTMLDivElement>(null),filePicker=useRef<HTMLInputElement>(null);
+ useEffect(()=>{let initialized=false;const q=query(collection(db,'servers',channel.serverId,'channels',channel.id,'messages'),orderBy('createdAt','asc'),limit(100));return onSnapshot(q,s=>{if(initialized&&s.docChanges().some(change=>change.type==='added'&&change.doc.data().authorId!==user.uid))playMessageNotification();initialized=true;setMessages(s.docs.map(d=>({id:d.id,...d.data()} as ChatMessage)));const lastMessageId=s.docs.length?s.docs[s.docs.length-1].id:'';void setDoc(doc(db,'servers',channel.serverId,'channels',channel.id,'readStatus',user.uid),{lastReadAt:serverTimestamp(),lastReadMessageId:lastMessageId},{merge:true}).catch(()=>undefined)},()=>setError('NÃ£o foi possÃ­vel carregar as mensagens.'));},[channel.serverId,channel.id,user.uid]);
+ useEffect(()=>{end.current?.scrollIntoView({behavior:'smooth'})},[messages]);
+ const addFiles=(event:ChangeEvent<HTMLInputElement>)=>{const incoming=Array.from(event.target.files||[]);event.target.value='';const next=[...files];for(const file of incoming){const issue=validateMessageFile(file);if(issue){setError(issue);continue;}if(next.length>=MAX_MESSAGE_FILES){setError(`VocÃª pode anexar atÃ© ${MAX_MESSAGE_FILES} arquivos por mensagem.`);break;}next.push(file);}setFiles(next);};
+ const send=async(event:FormEvent)=>{event.preventDefault();const body=text.trim();if((!body&&!files.length)||sending)return;setSending(true);setError('');let uploaded:MessageAttachment[]=[];const messageRef=doc(collection(db,'servers',channel.serverId,'channels',channel.id,'messages'));
+  try{if(files.length)uploaded=await uploadMessageFiles(files,user,messageRef.id,{type:'server',serverId:channel.serverId,channelId:channel.id});await setDoc(messageRef,{authorId:user.uid,authorName:profile.displayName||profile.username,authorUsername:profile.username,authorPhoto:profile.photoURL,text:body,attachments:uploaded,createdAt:serverTimestamp()});void updateDoc(doc(db,'servers',channel.serverId,'channels',channel.id),{lastMessageAt:serverTimestamp(),lastMessageSenderId:user.uid,lastMessageId:messageRef.id,lastMessagePreview:body|| (files.length?'Foto ou vÃ­deo':'Anexo')}).catch(cause=>console.warn('Channel activity could not be updated.',cause));setText('');setFiles([]);}
+  catch(cause){if(uploaded.length)await removeUploadedFiles(uploaded,user);setError(cause instanceof Error?cause.message:'Falha ao enviar a mensagem.');}
+  finally{setSending(false)}
+ };
+ const sendGif=async(gif:GiphyGif)=>{const messageRef=doc(collection(db,'servers',channel.serverId,'channels',channel.id,'messages'));await setDoc(messageRef,{authorId:user.uid,authorName:profile.displayName||profile.username,authorUsername:profile.username,authorPhoto:profile.photoURL,text:'',attachments:[{path:`giphy-${gif.id}`,url:gif.url,name:gif.title,contentType:'image/gif',size:0}],createdAt:serverTimestamp()});void updateDoc(doc(db,'servers',channel.serverId,'channels',channel.id),{lastMessageAt:serverTimestamp(),lastMessageSenderId:user.uid,lastMessageId:messageRef.id,lastMessagePreview:'GIF'}).catch(cause=>console.warn('Channel activity could not be updated.',cause))};
+ return <div className="chat"><header className="chatHeader"><Hash/><b>{channel.name}</b><span className="headerDivider"/><span className="muted">Bem-vindo a #{channel.name}!</span><button className="iconButton push" title="Mostrar membros" onClick={onToggleMembers}><Users/></button></header>
+  <div className="messages">{messages.map(m=>{const username=m.authorUsername||(m.authorId===user.uid?profile.username:'');const name=m.authorName||username||'UsuÃ¡rio';const photo=m.authorPhoto||null;return <article key={m.id} className="message"><Avatar name={username||name} src={photo}/><div className="messageBody"><div className="messageMeta"><button type="button" className="messageAuthor" onClick={()=>setSelectedProfile({uid:m.authorId,name,username,photo})} aria-label={`Ver perfil de ${username?`@${username}`:name}`}>{username?`@${username}`:name}</button><time>{m.createdAt?.toDate().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time></div>{m.text&&<p>{m.text}</p>}<MessageAttachments attachments={m.attachments}/></div></article>})}<div ref={end}/></div>
+  {error&&<div className="chatError">{error}</div>}{files.length>0&&<div className="selectedFiles">{files.map((file,index)=><span className="fileChip" key={`${file.name}-${index}`}>{file.type.startsWith('video/')?'VÃ­deo':'Imagem'}: {file.name}<button type="button" aria-label={`Remover ${file.name}`} onClick={()=>setFiles(current=>current.filter((_,i)=>i!==index))}><X size={14}/></button></span>)}</div>}
+  <form className="composer" onSubmit={send}><input ref={filePicker} hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" onChange={addFiles}/><button type="button" title="Anexar foto ou vÃ­deo" aria-label="Anexar foto ou vÃ­deo" disabled={sending} onClick={()=>filePicker.current?.click()}><Paperclip/></button><input value={text} onChange={e=>setText(e.target.value)} placeholder={`Conversar em #${channel.name}`} aria-label="Mensagem"/><GifPicker user={user} onSelect={sendGif}/><button type="button" title="Emoji" disabled><Smile/></button><button className="sendButton" title={sending?'Enviandoâ€¦':'Enviar'} disabled={sending||(!text.trim()&&!files.length)}><Send/></button></form>
+  {selectedProfile&&<UserProfileDialog uid={selectedProfile.uid} fallbackName={selectedProfile.name} fallbackUsername={selectedProfile.username} fallbackPhoto={selectedProfile.photo} onClose={()=>setSelectedProfile(null)}/>}
+ </div>;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\DmChat.tsx ===
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { collection, doc, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, updateDoc, setDoc } from 'firebase/firestore';
+import { MessageCircle, Paperclip, Phone, Send, Video, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import type { ChatMessage, Channel, MessageAttachment, Profile, Server } from '../lib/models';
+import { db } from '../lib/firebase';
+import { MAX_MESSAGE_FILES, removeUploadedFiles, uploadMessageFiles, validateMessageFile } from '../lib/uploads';
+import { Avatar } from './Avatar';
+import { MessageAttachments } from './MessageAttachments';
+import { VoiceRoom } from './VoiceRoom';
+import { playMessageNotification } from '../lib/notificationSounds';
+import { GifPicker, type GiphyGif } from './GifPicker';
+import { UserProfileDialog } from './UserProfileDialog';
+import { CALL_HEARTBEAT_INTERVAL_MS, isCallStale, type CallState } from '../lib/callState';
+
+type CallInfo=CallState;
+type Conversation={id:string;participantIds:string[];participantNames:Record<string,string>;activeCall?:CallInfo};
+export function DmChat({conversation,user,profile}:{conversation:Conversation;user:User;profile:Profile}){
+ const [messages,setMessages]=useState<ChatMessage[]>([]),[text,setText]=useState(''),[files,setFiles]=useState<File[]>([]),[error,setError]=useState(''),[sending,setSending]=useState(false),[call,setCall]=useState<CallInfo|null>(conversation.activeCall||null),[inCall,setInCall]=useState(false),[otherUsername,setOtherUsername]=useState(''),[otherPhotoURL,setOtherPhotoURL]=useState<string|null>(null),[selectedProfile,setSelectedProfile]=useState<{uid:string;name:string;username:string;photo:string|null}|null>(null);
+ const end=useRef<HTMLDivElement>(null),filePicker=useRef<HTMLInputElement>(null);const otherId=conversation.participantIds.find(id=>id!==user.uid)!;const otherName=conversation.participantNames?.[otherId]||'Mensagem direta';
+ useEffect(()=>{let initialized=false;const q=query(collection(db,'dms',conversation.id,'messages'),orderBy('createdAt','asc'),limit(100));return onSnapshot(q,s=>{if(initialized&&s.docChanges().some(change=>change.type==='added'&&change.doc.data().authorId!==user.uid))playMessageNotification();initialized=true;setMessages(s.docs.map(d=>({id:d.id,...d.data()} as ChatMessage)));const lastMessageId=s.docs.length?s.docs[s.docs.length-1].id:'';void setDoc(doc(db,'dms',conversation.id,'readStatus',user.uid),{lastReadAt:serverTimestamp(),lastReadMessageId:lastMessageId},{merge:true}).catch(()=>undefined)},()=>setError('NÃ£o foi possÃ­vel carregar as mensagens desta conversa.'));},[conversation.id,user.uid]);
+ useEffect(()=>onSnapshot(doc(db,'dms',conversation.id),snap=>{setCall(snap.exists()?(snap.data().activeCall as CallInfo|null)||null:null)},()=>setError('NÃ£o foi possÃ­vel verificar chamadas nesta conversa.')),[conversation.id,user.uid]);
+ useEffect(()=>onSnapshot(doc(db,'users',otherId),snap=>{if(snap.exists()){setOtherUsername(String(snap.data().username||''));setOtherPhotoURL((snap.data().photoURL as string|null)||null)}}),[otherId]);
+ useEffect(()=>{
+  if(!inCall||!call||!['ringing','accepted'].includes(call.status))return;
+  const callId=call.callId;
+  const heartbeat=async()=>{
+   try{await runTransaction(db,async transaction=>{const ref=doc(db,'dms',conversation.id);const snapshot=await transaction.get(ref);const current=snapshot.data()?.activeCall as CallInfo|undefined;if(!current||current.callId!==callId||!['ringing','accepted'].includes(current.status))return;transaction.update(ref,{'activeCall.heartbeatAt':serverTimestamp()})})}catch{/* A transient network loss should not interrupt the media stream. */}
+  };
+  const timer=window.setInterval(()=>void heartbeat(),CALL_HEARTBEAT_INTERVAL_MS);
+  return()=>window.clearInterval(timer);
+ },[inCall,call?.callId,call?.status,conversation.id]);
+ useEffect(()=>{end.current?.scrollIntoView({behavior:'smooth'})},[messages]);
+ useEffect(()=>{if(call?.status==='ended'||call?.status==='declined')setInCall(false)},[call?.status]);
+ const startCall=async(kind:'audio'|'video')=>{try{setError('');const next:CallInfo={callId:crypto.randomUUID().replace(/-/g,''),callerId:user.uid,kind,status:'ringing'};const conversationRef=doc(db,'dms',conversation.id);await runTransaction(db,async transaction=>{const snapshot=await transaction.get(conversationRef);if(!snapshot.exists())throw new Error('Esta conversa nÃ£o existe mais.');const current=snapshot.data().activeCall as CallInfo|undefined;if(current&&['ringing','accepted'].includes(current.status)&&!isCallStale(current))throw new Error('JÃ¡ existe uma chamada ativa nesta conversa. Encerre-a no outro dispositivo ou aguarde a chamada anterior expirar.');transaction.update(conversationRef,{activeCall:{...next,createdAt:serverTimestamp(),heartbeatAt:serverTimestamp()}})});const now=Date.now();setCall({...next,createdAt:now,heartbeatAt:now});setInCall(true)}catch(e){setError(e instanceof Error?e.message:'NÃ£o foi possÃ­vel iniciar a chamada.')}};
+ const answerCall=async()=>{if(!call||isCallStale(call))return;try{await updateDoc(doc(db,'dms',conversation.id),{'activeCall.status':'accepted','activeCall.heartbeatAt':serverTimestamp()});setCall({...call,status:'accepted',heartbeatAt:Date.now()});setInCall(true)}catch{setError('NÃ£o foi possÃ­vel atender. Confira as regras do Firestore.')}};
+ const endCall=async()=>{if(!call)return;setInCall(false);try{await updateDoc(doc(db,'dms',conversation.id),{'activeCall.status':'ended'})}catch{setError('A chamada foi encerrada neste dispositivo, mas nÃ£o foi possÃ­vel atualizar o status remoto.')}};
+ const addFiles=(event:ChangeEvent<HTMLInputElement>)=>{const incoming=Array.from(event.target.files||[]);event.target.value='';const next=[...files];for(const file of incoming){const issue=validateMessageFile(file);if(issue){setError(issue);continue;}if(next.length>=MAX_MESSAGE_FILES){setError(`VocÃª pode anexar atÃ© ${MAX_MESSAGE_FILES} arquivos por mensagem.`);break;}next.push(file);}setFiles(next)};
+ const send=async(event:FormEvent)=>{event.preventDefault();const body=text.trim();if((!body&&!files.length)||sending)return;setSending(true);setError('');let uploaded:MessageAttachment[]=[];const messageRef=doc(collection(db,'dms',conversation.id,'messages'));
+  try{if(files.length)uploaded=await uploadMessageFiles(files,user,messageRef.id,{type:'dm',conversationId:conversation.id});await setDoc(messageRef,{authorId:user.uid,authorName:profile.displayName||profile.username,authorUsername:profile.username,authorPhoto:profile.photoURL,text:body,attachments:uploaded,createdAt:serverTimestamp()});await updateDoc(doc(db,'dms',conversation.id),{lastMessageAt:serverTimestamp(),lastMessageId:messageRef.id,lastMessageSenderId:user.uid,lastMessagePreview:body|| (files.length?'Foto ou vÃ­deo':'Anexo')});setText('');setFiles([])}catch(cause){if(uploaded.length)await removeUploadedFiles(uploaded,user);setError(cause instanceof Error?cause.message:'Falha ao enviar a mensagem.')}finally{setSending(false)}
+ };
+ const sendGif=async(gif:GiphyGif)=>{const messageRef=doc(collection(db,'dms',conversation.id,'messages'));await setDoc(messageRef,{authorId:user.uid,authorName:profile.displayName||profile.username,authorUsername:profile.username,authorPhoto:profile.photoURL,text:'',attachments:[{path:`giphy-${gif.id}`,url:gif.url,name:gif.title,contentType:'image/gif',size:0}],createdAt:serverTimestamp()});await updateDoc(doc(db,'dms',conversation.id),{lastMessageAt:serverTimestamp(),lastMessageId:messageRef.id,lastMessageSenderId:user.uid,lastMessagePreview:'GIF'})};
+ const roomChannel:Channel={id:conversation.id,serverId:'dm',name:otherName,type:'voice',category:'Chamadas',position:0};
+ const roomServer:Server={id:'dm',name:otherName,ownerId:user.uid,memberIds:conversation.participantIds,createdAt:null as never};
+ return <div className="dmChatShell">
+  {inCall&&call&&<div className="dmCallWindow"><VoiceRoom channel={roomChannel} server={roomServer} user={user} roomName={`dm-${conversation.id}-${call.callId}`} initialVideo={call.kind==='video'} onLeave={()=>void endCall()}/></div>}
+  {!inCall&&<div className="chat"><header className="chatHeader"><MessageCircle/><Avatar name={otherName} src={otherPhotoURL} className="dmAvatar"/><b>{otherName}</b><button className="iconButton callAction" title="Chamada de voz" aria-label="Iniciar chamada de voz" onClick={()=>void startCall('audio')}><Phone/></button><button className="iconButton callAction" title="Chamada de vÃ­deo" aria-label="Iniciar chamada de vÃ­deo" onClick={()=>void startCall('video')}><Video/></button></header>
+  {call?.status==='ringing'&&call.callerId!==user.uid&&!isCallStale(call)&&<div className="incomingCallBanner"><span>{call.kind==='video'?'Chamada de vÃ­deo':'Chamada de voz'} de {otherName}</span><button className="primary" onClick={()=>void answerCall()}>Atender</button><button className="secondary" onClick={()=>void updateDoc(doc(db,'dms',conversation.id),{'activeCall.status':'declined'}).catch(()=>setError('NÃ£o foi possÃ­vel recusar a chamada.'))}>Recusar</button></div>}
+  {call?.status==='ringing'&&call.callerId===user.uid&&<div className="incomingCallBanner"><span>Chamando {otherName}â€¦</span><button className="secondary" onClick={()=>void endCall()}>Cancelar</button></div>}
+  <div className="messages">{messages.length===0&&<div className="dmWelcome"><Avatar name={otherName} src={otherPhotoURL} className="dmAvatar"/><h2>{otherName}</h2><p>Esta Ã© sua conversa direta com @{otherUsername||otherName}.</p></div>}{messages.map(m=>{const username=m.authorUsername||(m.authorId===user.uid?profile.username:otherUsername)||'';const author=m.authorName||username||otherName;const authorPhoto=m.authorPhoto||(m.authorId===user.uid?profile.photoURL:otherPhotoURL);return <article key={m.id} className="message"><Avatar name={username||author} src={authorPhoto}/><div className="messageBody"><div className="messageMeta"><button type="button" className="messageAuthor" onClick={()=>setSelectedProfile({uid:m.authorId,name:author,username,photo:authorPhoto})} aria-label={`Ver perfil de ${username?`@${username}`:author}`}>{username?`@${username}`:author}</button><time>{m.createdAt?.toDate().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time></div>{m.text&&<p>{m.text}</p>}<MessageAttachments attachments={m.attachments}/></div></article>})}<div ref={end}/></div>
+  {error&&<div className="chatError">{error}</div>}{files.length>0&&<div className="selectedFiles">{files.map((file,index)=><span className="fileChip" key={`${file.name}-${index}`}>{file.type.startsWith('video/')?'VÃ­deo':'Imagem'}: {file.name}<button type="button" aria-label={`Remover ${file.name}`} onClick={()=>setFiles(current=>current.filter((_,i)=>i!==index))}><X size={14}/></button></span>)}</div>}
+  <form className="composer" onSubmit={send}><input ref={filePicker} hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" onChange={addFiles}/><button type="button" title="Anexar foto ou vÃ­deo" aria-label="Anexar foto ou vÃ­deo" disabled={sending} onClick={()=>filePicker.current?.click()}><Paperclip/></button><input value={text} onChange={e=>setText(e.target.value)} placeholder={`Enviar mensagem para @${otherUsername||otherName}`} aria-label="Mensagem direta"/><GifPicker user={user} onSelect={sendGif}/><button className="sendButton" title={sending?'Enviandoâ€¦':'Enviar'} disabled={sending||(!text.trim()&&!files.length)}><Send/></button></form>
+  {selectedProfile&&<UserProfileDialog uid={selectedProfile.uid} fallbackName={selectedProfile.name} fallbackUsername={selectedProfile.username} fallbackPhoto={selectedProfile.photo} onClose={()=>setSelectedProfile(null)}/>}
+  </div>}
+ </div>;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\GifPicker.tsx ===
+import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
+
+export interface GiphyGif { id: string; title: string; url: string; preview: string; analytics?: { onload?: { url?: string }; onclick?: { url?: string }; onsent?: { url?: string } } }
+
+type GiphyResponse = { data?: Array<{ id: string; title?: string; images?: { original?: { url?: string }; fixed_width_small?: { url?: string } }; analytics?: GiphyGif['analytics'] }>; meta?: { status?: number; msg?: string } };
+
+function registerGiphyAction(url?: string, customerId?: string) {
+  if (!url) return;
+  const endpoint = new URL(url);
+  endpoint.searchParams.set('ts', String(Date.now()));
+  if (customerId) endpoint.searchParams.set('customer_id', customerId);
+  void fetch(endpoint, { mode: 'no-cors', keepalive: true }).catch(() => undefined);
+}
+
+export function GifPicker({ user, onSelect }: { user: User; onSelect: (gif: GiphyGif) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  const [gifs, setGifs] = useState<GiphyGif[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          setLoading(true);
+          setError('');
+          const apiKey = import.meta.env.VITE_GIPHY_API_KEY as string | undefined;
+          if (!apiKey) throw new Error('Configure VITE_GIPHY_API_KEY para buscar GIFs.');
+          const endpoint = new URL(`https://api.giphy.com/v1/gifs/${term.trim() ? 'search' : 'trending'}`);
+          endpoint.searchParams.set('api_key', apiKey);
+          endpoint.searchParams.set('limit', '24');
+          endpoint.searchParams.set('rating', 'g');
+          endpoint.searchParams.set('bundle', 'messaging_non_clips');
+          if (term.trim()) {
+            endpoint.searchParams.set('q', term.trim().slice(0, 50));
+            endpoint.searchParams.set('lang', 'pt');
+          }
+          const response = await fetch(endpoint, { signal: controller.signal });
+          const data = await response.json() as GiphyResponse;
+          if (!response.ok) throw new Error(data.meta?.msg || 'NÃ£o foi possÃ­vel buscar GIFs no GIPHY.');
+          const results = (data.data || []).flatMap(item => {
+            const url = item.images?.original?.url;
+            const preview = item.images?.fixed_width_small?.url || url;
+            return url && preview ? [{ id: item.id, title: item.title || 'GIF', url, preview, analytics: item.analytics }] : [];
+          });
+          setGifs(results);
+        } catch (cause) {
+          if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Falha ao buscar GIFs.');
+        } finally {
+          if (!controller.signal.aborted) setLoading(false);
+        }
+      })();
+    }, term ? 300 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [open, term, user]);
+
+  const choose = async (gif: GiphyGif) => {
+    try { setSending(true); setError(''); await onSelect(gif); registerGiphyAction(gif.analytics?.onsent?.url, user.uid); setOpen(false); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'NÃ£o foi possÃ­vel enviar o GIF.'); }
+    finally { setSending(false); }
+  };
+
+  return <div className="gifPicker">
+    <button type="button" className="gifButton" aria-label="Buscar GIF" title="GIF" onClick={() => setOpen(value => !value)}>GIF</button>
+    {open && <section className="gifPanel" aria-label="Selecionar GIF">
+      <input autoFocus value={term} onChange={event => setTerm(event.target.value)} placeholder="Buscar GIFs no GIPHY" aria-label="Buscar GIFs"/>
+      {error && <div className="formError">{error}</div>}
+      {loading ? <p className="muted">Buscandoâ€¦</p> : <div className="gifResults">{gifs.map(gif => <button type="button" key={gif.id} disabled={sending} title={gif.title} onClick={() => void choose(gif)}><img src={gif.preview} alt={gif.title} loading="lazy" onLoad={() => registerGiphyAction(gif.analytics?.onload?.url, user.uid)}/></button>)}</div>}
+      <small>Powered by GIPHY</small>
+    </section>}
+  </div>;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\MessageAttachments.tsx ===
+import { useEffect, useState } from 'react';
+import type { MessageAttachment } from '../lib/models';
+
+export function MessageAttachments({attachments}:{attachments?:MessageAttachment[]}){
+ if(!attachments?.length)return null;
+ return <div className="messageAttachments">{attachments.map((item,index)=><AttachmentPreview key={item.path||index} item={item}/>)}</div>;
+}
+
+function AttachmentPreview({item}:{item:MessageAttachment}){
+ const [unavailable,setUnavailable]=useState(false);
+ useEffect(()=>setUnavailable(false),[item.url]);
+ if(unavailable)return <div className="attachmentUnavailable" role="status">MÃ­dia indisponÃ­vel ou removida para liberar espaÃ§o.</div>;
+ return item.contentType.startsWith('image/')
+  ? <a className="imageAttachment" href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.name} loading="lazy" onError={()=>setUnavailable(true)}/></a>
+  : <video className="videoAttachment" controls preload="metadata" onError={()=>setUnavailable(true)}><source src={item.url} type={item.contentType}/>{item.name}</video>;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\styles.css ===
+:root{font-family:'gg sans','Noto Sans',system-ui,sans-serif;color:#dbdee1;background:#313338;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0}.shell{height:100dvh;display:flex;overflow:hidden}.serverRail{width:72px;background:#1e1f22;display:flex;align-items:center;flex-direction:column;padding:12px 0;gap:8px;flex:none}.serverIcon,.homeIcon,.addServer{width:48px;height:48px;border:0;border-radius:50%;background:#313338;color:#dbdee1;display:grid;place-items:center;cursor:pointer;transition:.15s;font-weight:700}.homeIcon{color:#fff;background:#5865f2}.serverIcon:hover,.serverIcon.selected{border-radius:16px;background:#5865f2;color:white}.addServer{color:#23a559;background:#313338}.railDivider{width:32px;height:2px;background:#35363c}.channelSide{width:240px;background:#2b2d31;display:flex;flex-direction:column;flex:none}.serverHeader{height:48px;padding:0 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700;border-bottom:1px solid #222327;box-shadow:0 1px 2px #202127}.channelList{padding:16px 8px;flex:1;overflow:auto}.channel{width:100%;height:36px;display:flex;align-items:center;gap:8px;color:#949ba4;background:none;border:0;border-radius:4px;padding:0 8px;text-align:left;cursor:pointer;font-size:15px}.channel:hover,.channel.active{background:#3f4147;color:#f2f3f5}.channel span{overflow:hidden;text-overflow:ellipsis}.sectionTitle{font-size:12px;font-weight:700;letter-spacing:.4px;margin:20px 8px 8px}.muted{color:#949ba4}.addChannel{background:none;color:#949ba4;border:0;text-align:left;padding:10px;cursor:pointer}.selfPanel{height:53px;background:#232428;display:flex;align-items:center;gap:8px;padding:6px 8px}.avatar{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:#5865f2;color:white;font-weight:700}.selfText{display:flex;flex-direction:column;flex:1;min-width:0;font-size:13px}.selfText small{color:#949ba4}.iconButton{border:0;background:none;color:#b5bac1;display:grid;place-items:center;cursor:pointer;padding:5px}.mainPanel{flex:1;min-width:0;display:flex}.chat,.voiceRoom{flex:1;display:flex;flex-direction:column;min-width:0}.chatHeader{height:48px;border-bottom:1px solid #25262a;box-shadow:0 1px 2px #292a2f;display:flex;align-items:center;gap:10px;padding:0 16px;flex:none}.chatHeader>svg{color:#949ba4}.headerDivider{width:1px;height:24px;background:#41434a;margin:0 2px}.push{margin-left:auto}.messages{flex:1;overflow:auto;padding:22px 16px 12px}.message{display:flex;gap:14px;padding:7px 0}.message:hover{background:#2e3035}.messageMeta{display:flex;align-items:baseline;gap:8px}.messageMeta b{font-size:15px}.messageMeta time{font-size:11px;color:#949ba4}.message p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}.composer{margin:0 16px 24px;background:#383a40;min-height:48px;border-radius:8px;display:flex;align-items:center;padding:0 12px;gap:10px}.composer input{flex:1;min-width:0;background:none;border:0;outline:0;color:#dbdee1;font:inherit}.composer button{border:0;background:none;color:#b5bac1;cursor:pointer;display:grid;place-items:center}.composer .sendButton{color:#5865f2}.sendButton:disabled{opacity:.35}.members{width:240px;background:#2b2d31;padding:8px;flex:none}.member{display:flex;align-items:center;gap:10px;padding:6px;font-size:14px}.online{position:relative}.online:after{content:'';position:absolute;width:10px;height:10px;border-radius:50%;background:#23a559;border:3px solid #2b2d31;right:-2px;bottom:-2px}.emptyState{margin:auto;text-align:center;color:#949ba4}.emptyState h2{color:#f2f3f5}.emptyLogo,.brandMark{margin:0 auto 18px;width:72px;height:72px;border-radius:50%;background:#5865f2;color:#fff;display:grid;place-items:center}.primary{border:0;border-radius:4px;background:#5865f2;color:white;padding:12px 18px;font-weight:600;cursor:pointer}.primary:hover{background:#4752c4}.authPage{min-height:100dvh;display:grid;place-items:center;background:#5865f2;padding:20px}.authCard{width:min(480px,100%);padding:32px;background:#313338;border-radius:8px;box-shadow:0 8px 24px #0003}.authCard h1,.authCard>p{text-align:center}.authCard h1{font-size:24px;margin:0 0 8px}.authCard>p{color:#b5bac1;margin:0 0 24px}.authCard label{display:block;color:#b5bac1;font-size:12px;font-weight:700;margin:14px 0}.authCard input{display:block;width:100%;margin-top:8px;padding:11px 12px;background:#1e1f22;border:1px solid #1e1f22;border-radius:4px;color:#dbdee1;font:inherit;outline:none}.authCard input:focus{border-color:#00a8fc}.full{width:100%;margin-top:10px}.secondary{background:transparent;color:#dbdee1;border:1px solid #4e5058;padding:11px;border-radius:4px;cursor:pointer}.authCard small{display:block;color:#949ba4;margin-top:18px}.authCard a{color:#00a8fc;cursor:pointer}.formError,.chatError,.voiceError{color:#fa777c;margin:10px 0;font-size:14px}.loading{height:100dvh;display:grid;place-items:center;background:#313338}.modalBackdrop{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:5}.modal{width:min(440px,calc(100% - 32px));padding:24px;background:#313338;border-radius:8px;text-align:center}.modal p{color:#b5bac1}.toast{position:fixed;right:20px;bottom:20px;background:#ed4245;color:white;border:0;padding:12px 16px;border-radius:6px;display:flex;gap:10px;z-index:8}.voiceRoom{min-height:0}.voiceError{margin:auto;text-align:center}.videoGrid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;padding:20px;overflow:auto;align-content:center}.videoTile{position:relative;min-height:240px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#202127}.videoTile video{width:100%;height:100%;object-fit:cover}.videoName{position:absolute;bottom:12px;left:12px;background:#0008;padding:6px 10px;border-radius:5px}.voiceEmpty{grid-column:1/-1;text-align:center;color:#dbdee1;font-size:20px;line-height:2}.voiceEmpty small{color:#949ba4;font-size:14px}.mediaControls{display:flex;justify-content:center;gap:12px;padding:14px 12px 24px}.mediaButton{width:48px;height:48px;border-radius:50%;border:0;background:#383a40;color:#dbdee1;display:grid;place-items:center;cursor:pointer}.mediaButton.off{background:#ed4245}.mediaButton.disconnect{background:#ed4245;width:58px;border-radius:18px}.chatError{padding:0 18px;margin:0 0 8px}
+.dmAvatar{font-size:13px;width:30px;height:30px}.dmWelcome{margin:24px 0;color:#949ba4}.dmWelcome h2{color:#f2f3f5;margin:12px 0 4px}.dmWelcome p{margin:0}
+.mediaButton.sharing{background:#5865f2;color:#fff}.screenTile{grid-column:span 2}@media(max-width:700px){.screenTile{grid-column:span 1}}
+.callAction{color:#b5bac1;margin-left:4px}.callAction:first-of-type{margin-left:auto}.callAction:hover{color:#fff;background:#3f4147;border-radius:5px}.incomingCallBanner{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#232428;border-bottom:1px solid #1e1f22}.incomingCallBanner span{flex:1}.incomingCallToast{position:fixed;right:20px;bottom:20px;z-index:7;border:0;border-radius:8px;background:#23a559;color:white;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 20px #0005}.incomingCallToast:hover{background:#1a8747}
+:root{--accent:#5865f2}.primary,.homeIcon,.emptyLogo,.brandMark,.avatar,.serverIcon:hover,.serverIcon.selected,.mediaButton.sharing{background-color:var(--accent)}.serverIcon:hover,.serverIcon.selected{color:#fff}.primary:hover{filter:brightness(.9)}.composer .sendButton{color:var(--accent)}.mobileNavToggle,.mobileBackdrop{display:none}.shell{position:relative}.serverHeader{flex:none}.channelSide{min-height:0}.modal,.settingsDialog{position:relative;text-align:left}.modal h2,.modal>p,.settingsDialog h2,.settingsDialog>p{text-align:center}.modalLabel{display:block;text-align:left;color:#b5bac1;font-size:12px;font-weight:700;margin:16px 0}.modalLabel input{display:block;width:100%;margin-top:8px;padding:12px;background:#1e1f22;border:1px solid #1e1f22;border-radius:4px;color:#dbdee1;font:inherit}.modalClose{position:absolute;right:12px;top:12px;border:0;background:none;color:#949ba4;cursor:pointer}.settingsDialog{width:min(480px,calc(100% - 28px));padding:28px;background:#313338;border-radius:8px;box-shadow:0 12px 36px #0006}.settingsUsername{color:#949ba4;margin:12px 0}.settingsUsername b{color:#dbdee1}.accentChoices{display:flex;gap:12px;margin-top:10px}.accentChoice{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer}.accentChoice.chosen{outline:2px solid #fff;outline-offset:2px}.settingsActions{display:flex;justify-content:space-between;align-items:center;margin-top:22px}.dangerButton{border:0;background:none;color:#fa777c;padding:10px;cursor:pointer;font:inherit}.dangerButton:hover{text-decoration:underline}
+@media(max-width:900px){.members{display:none}}
+@media(max-width:700px){.shell{display:block;width:100vw;height:100dvh;overflow:hidden}.serverRail{position:fixed;z-index:7;left:0;right:0;bottom:0;width:100%;height:calc(58px + env(safe-area-inset-bottom));padding:6px 8px env(safe-area-inset-bottom);flex-direction:row;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;gap:8px}.serverIcon,.homeIcon,.addServer{width:42px;height:42px;min-width:42px;border-radius:14px}.serverIcon:hover,.serverIcon.selected{border-radius:14px}.railDivider{width:1px;height:30px;min-width:1px}.channelSide{position:fixed;z-index:10;left:0;top:0;bottom:calc(58px + env(safe-area-inset-bottom));width:min(320px,88vw);transform:translateX(-105%);transition:transform .18s ease;box-shadow:8px 0 24px #0005}.channelSide.mobileVisible{transform:translateX(0)}.mobileBackdrop{display:block;position:fixed;z-index:9;inset:0 0 calc(58px + env(safe-area-inset-bottom));width:100%;border:0;background:#0009}.mainPanel{position:relative;width:100%;height:calc(100dvh - 58px - env(safe-area-inset-bottom));min-height:0;padding-bottom:0}.mobileNavToggle{display:grid;place-items:center;position:absolute;z-index:3;top:7px;left:7px;width:36px;height:36px;border:0;border-radius:6px;background:#383a40;color:#dbdee1}.chatHeader{height:52px;min-height:52px;padding:0 10px 0 50px;gap:7px}.chatHeader b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.messages{padding:16px 10px 10px}.message{gap:9px}.message .avatar{width:30px;height:30px}.composer{margin:0 8px 10px;min-height:46px;padding:0 8px;gap:7px}.composer input{font-size:14px}.videoGrid{padding:9px;gap:8px;grid-template-columns:1fr;align-content:start}.videoTile{min-height:180px}.mediaControls{gap:9px;padding:10px 8px calc(12px + env(safe-area-inset-bottom))}.mediaButton{width:44px;height:44px}.mediaButton.disconnect{width:52px}.incomingCallBanner{padding:8px;gap:6px;flex-wrap:wrap}.incomingCallBanner span{flex-basis:100%}.incomingCallToast{left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));font-size:14px}.toast{left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));justify-content:space-between}.emptyState{padding:16px}.emptyState h2{font-size:21px}.emptyState p{font-size:14px}.modalBackdrop{padding:14px}.modal,.settingsDialog{max-height:calc(100dvh - 28px);overflow:auto;padding:24px 18px}.settingsActions{gap:8px}.authPage{padding:12px}.authCard{padding:24px 18px}.screenTile{grid-column:span 1}}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}.messageBody{min-width:0;max-width:min(780px,100%)}.messageAttachments{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%}.imageAttachment{display:block;max-width:min(420px,100%);max-height:360px;border-radius:8px;overflow:hidden;background:#202127}.imageAttachment img{display:block;max-width:100%;max-height:360px;object-fit:contain}.videoAttachment{display:block;width:min(520px,100%);max-height:360px;border-radius:8px;background:#000}.selectedFiles{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 10px}.fileChip{display:flex;align-items:center;gap:8px;max-width:100%;padding:6px 9px;background:#232428;border:1px solid #41434a;border-radius:6px;font-size:12px;overflow-wrap:anywhere}.fileChip button{border:0;background:none;color:#b5bac1;display:grid;place-items:center;cursor:pointer}.composer button:disabled{opacity:.4}.profilePhotoEditor{display:flex;align-items:center;gap:14px;margin:18px 0}.profilePhotoLarge{width:76px;height:76px;font-size:26px}.photoUpload{position:relative;display:inline-flex;align-items:center;cursor:pointer}.photoUpload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.photoUpload:has(input:disabled){opacity:.6;cursor:wait}@media(max-width:700px){.selectedFiles{padding:0 8px 8px}.imageAttachment,.imageAttachment img{max-width:min(100%,320px);max-height:280px}.videoAttachment{max-height:280px}}
+.channelSide{overflow:hidden}.channelList{min-width:0;min-height:0}.channel{min-width:0}.channel span{min-width:0;flex:1;white-space:nowrap}.serverHeaderButton{height:48px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#2b2d31;color:#f2f3f5;border:0;border-bottom:1px solid #222327;box-shadow:0 1px 2px #202127;font:inherit;font-weight:700;text-align:left;cursor:pointer}.serverHeaderButton:hover{background:#35373d}.serverSettingsDialog{position:relative;width:min(560px,calc(100% - 28px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px;background:#313338;border-radius:8px;box-shadow:0 12px 36px #0006}.serverSettingsDialog h2,.serverSettingsDialog>p{text-align:center}.serverSettingsSection{margin:20px 0;padding:14px;background:#2b2d31;border-radius:8px}.serverSettingsSection h3{font-size:15px;margin:0 0 12px}.serverSettingsSection small{display:block;color:#949ba4;margin-top:8px}.inviteLink{width:100%;margin-top:10px;padding:9px;background:#1e1f22;color:#b5bac1;border:1px solid #41434a;border-radius:4px}.serverMembers{display:grid;gap:6px;max-height:34vh;overflow:auto}.serverMemberRow{display:flex;align-items:center;gap:10px;min-width:0;padding:6px}.serverMemberInfo{min-width:0;flex:1;display:flex;flex-direction:column}.serverMemberInfo b,.serverMemberInfo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.serverMemberRow>button{padding:7px 9px;font-size:12px}.serverSettingsDialog .settingsActions{gap:8px}.serverSettingsDialog .settingsActions .muted{font-size:12px}
+@media(max-width:700px){html,body,#root{width:100%;height:100%;overflow:hidden}.shell{width:100%;max-width:100%;overflow:hidden}.channelSide{max-width:88vw}.serverHeaderButton{flex:none}.channelList{width:100%;overflow-x:hidden;overscroll-behavior:contain}.channel{width:100%;max-width:100%;overflow:hidden}.channel span{overflow:hidden;text-overflow:ellipsis}.mainPanel,.chat,.voiceRoom{width:100%;max-width:100%;min-width:0;overflow:hidden}.chatHeader{max-width:100%;overflow:hidden}.chatHeader b{min-width:0;flex:1}.chatHeader .callAction{flex:none}.messages{min-width:0;overflow-x:hidden;overflow-y:auto}.messageBody{min-width:0;overflow-wrap:anywhere}.composer{width:auto;max-width:calc(100% - 16px)}.serverSettingsDialog{width:calc(100% - 20px);padding:22px 14px;max-height:calc(100dvh - 20px)}.serverSettingsSection{padding:11px}.serverMemberRow>button{max-width:116px;white-space:normal}.inviteLink{font-size:11px}}
+.members{min-width:0}.inviteActions{display:flex;gap:8px;flex-wrap:wrap}.inviteActions button{padding:10px 12px}
+.attachmentUnavailable{max-width:min(520px,100%);padding:12px 14px;background:#202127;color:#949ba4;border-left:3px solid #faa61a;border-radius:4px;font-size:13px}
+@media(max-width:700px){.members{display:none}.inviteActions{display:grid;grid-template-columns:1fr}.inviteActions button{width:100%}}
+
+
+.avatar{overflow:hidden;aspect-ratio:1 / 1}.avatar img{display:block;min-width:0;min-height:0;max-width:none;max-height:none;object-fit:cover;object-position:center}
+
+.dangerSection{border:1px solid #5c2c30}.dangerSection h3{color:#fa777c}.dangerSection p{color:#b5bac1;line-height:1.5}.dangerSection .dangerButton{background:#da373c;color:#fff;border-radius:4px;padding:9px 14px}.dangerSection .dangerButton:disabled{opacity:.45;cursor:not-allowed}.dangerSection .inviteActions{margin-top:12px}
+
+.textButton{border:0;background:none;color:#00a8fc;cursor:pointer;font:inherit;padding:0}.forgotPassword{margin:-4px 0 10px;display:block}.liveKitRoom{display:flex;flex:1;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}.mainPanel{min-height:0}.voiceRoom{position:relative;width:100%;height:100%;overflow:hidden}.videoGrid{width:100%;min-height:0;align-content:center}.videoGrid.singleTile{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-content:stretch}.videoGrid.singleTile .videoTile{width:100%;height:100%;min-height:0;aspect-ratio:auto}.videoGrid.singleTile .videoTile video{object-fit:contain}.mediaControls{flex:none;position:relative;z-index:2}
+
+.unreadDot{display:block;flex:none;width:9px;height:9px;margin-left:auto;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px #2b2d31}.channel.active .unreadDot{box-shadow:0 0 0 2px #3f4147}.liveMessageNotice{position:fixed;right:20px;bottom:20px;z-index:8;display:flex;flex-direction:column;gap:4px;max-width:min(360px,calc(100vw - 24px));padding:13px 16px;border:0;border-radius:8px;background:#5865f2;color:white;text-align:left;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 20px #0005}.liveMessageNotice span{font-size:13px;font-weight:400;opacity:.9}.gifPicker{position:relative;display:flex;align-items:center}.gifButton{height:28px;min-width:34px;border:1px solid #b5bac1!important;border-radius:4px!important;background:transparent!important;color:#b5bac1!important;font-size:10px!important;font-weight:800}.gifPanel{position:absolute;right:0;bottom:42px;z-index:12;width:min(360px,calc(100vw - 32px));padding:10px;background:#232428;border:1px solid #41434a;border-radius:8px;box-shadow:0 8px 24px #0007}.gifPanel>input{width:100%;padding:9px 10px;background:#1e1f22;border:1px solid #41434a;border-radius:4px;color:#dbdee1;font:inherit}.gifResults{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:260px;overflow:auto;margin:8px 0}.gifResults button{height:84px;padding:0;border:0;border-radius:4px;background:#1e1f22;overflow:hidden;cursor:pointer}.gifResults img{width:100%;height:100%;object-fit:cover}.gifPanel small{color:#949ba4}.gifPanel .formError{font-size:12px}
+
+.channelMessageNotice{bottom:110px}@media(max-width:700px){.channelMessageNotice{bottom:calc(155px + env(safe-area-inset-bottom))}}
+
+.videoTile video{object-fit:contain}
+.videoTile.maximized{position:fixed;inset:0;z-index:10;background:#1e1f22;border-radius:0;margin:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}.videoTile.maximized video{width:100%;height:100%;object-fit:contain}.videoTile.maximized .videoName{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:8px;font-size:14px;white-space:nowrap}.videoTile.maximized .maximizeHint{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:8px;font-size:12px;color:#b5bac1}.videoGrid.hasMaximized .videoTile:not(.maximized){opacity:.3;transform:scale(.9);pointer-events:none;transition:opacity .2s,transform .2s}.videoGrid.hasMaximized .videoTile:not(.maximized):hover{opacity:.3;transform:scale(.9)}@media(max-width:700px){.videoTile.maximized{inset:0}.videoTile.maximized .videoName{bottom:calc(16px + env(safe-area-inset-bottom))}.videoTile.maximized .maximizeHint{top:calc(16px + env(safe-area-inset-top))}}
+.callParticipantStatus{display:flex;flex:none;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:8px 12px;color:#b5bac1;font-size:13px;text-align:center;background:#2b2d31;border-bottom:1px solid #232428}
+.callParticipantStatusDot{width:9px;height:9px;flex:none;border-radius:50%;background:#f0b232;box-shadow:0 0 7px #f0b23266}
+.callParticipantStatus.connected{color:#dbdee1}
+.callParticipantStatus.connected .callParticipantStatusDot{background:#23a559;box-shadow:0 0 7px #23a55988}
+
+
+
+
+@media(max-width:700px){}
+.homeIcon img{width:38px;height:38px;object-fit:contain}.brandMark img{width:80%;height:80%;object-fit:contain}.emptyLogo img{width:84%;height:84%;object-fit:contain}.messageAuthor{border:0;padding:0;background:transparent;color:#f2f3f5;font:inherit;font-weight:700;text-align:left;cursor:pointer}.messageAuthor:hover{text-decoration:underline}.profileBackdrop{z-index:30}.userProfileDialog{position:relative;width:min(420px,calc(100vw - 32px));overflow:hidden;background:#232428;border-radius:8px;box-shadow:0 16px 48px #0009}.profileCover{height:112px;background:linear-gradient(135deg,#5865f2,#3c45a5)}.profileDialogAvatar{position:absolute;top:70px;left:22px;width:84px;height:84px;border:7px solid #232428;font-size:28px}.profileDialogIdentity{min-height:106px;padding:51px 22px 17px;border-bottom:1px solid #3b3d44}.profileDialogIdentity h2{margin:0;color:#f2f3f5;font-size:21px}.profileDialogUsername{margin-top:3px;color:#b5bac1;font-size:14px}.profileDialogDetails{padding:18px 22px 22px}.profileInfoRow{display:flex;align-items:center;gap:9px;margin-bottom:18px;color:#dbdee1;font-size:14px}.statusIndicator{width:10px;height:10px;border-radius:50%;background:#80848e}.status-online{background:#23a559}.status-idle{background:#f0b232}.status-dnd{background:#f23f43}.profileInfoBlock{margin-top:17px}.profileInfoBlock>b{color:#b5bac1;font-size:11px;letter-spacing:.35px}.profileInfoBlock>p{margin:6px 0 0;color:#dbdee1;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.dmChatShell{position:relative;display:flex;flex:1;min-width:0;min-height:0;overflow:hidden}.dmChatShell>.chat{width:100%;min-height:0}.dmCallWindow{position:absolute;inset:0;z-index:9;display:flex;min-width:0;min-height:0;background:#313338}.dmCallWindow>.voiceRoom{width:100%;height:100%;min-height:0}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\UserProfileDialog.tsx ===
+import { useEffect, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { X } from 'lucide-react';
+import { db } from '../lib/firebase';
+import { Avatar } from './Avatar';
+
+type PublicProfile = {
+  username?: string;
+  displayName?: string;
+  photoURL?: string | null;
+  status?: string;
+  bio?: string;
+  aboutMe?: string;
+  createdAt?: { toDate?: () => Date };
+};
+
+const statusLabels: Record<string, string> = {
+  online: 'Online', idle: 'Ausente', dnd: 'NÃ£o perturbe', offline: 'Offline',
+};
+
+export function UserProfileDialog({ uid, fallbackName, fallbackUsername, fallbackPhoto, onClose }: {
+  uid: string;
+  fallbackName: string;
+  fallbackUsername?: string;
+  fallbackPhoto?: string | null;
+  onClose: () => void;
+}) {
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => onSnapshot(doc(db, 'users', uid), snapshot => {
+    setProfile(snapshot.exists() ? snapshot.data() as PublicProfile : null);
+    setLoadError(false);
+    setLoading(false);
+  }, () => {
+    setLoadError(true);
+    setLoading(false);
+  }), [uid]);
+
+  const displayName = profile?.displayName || fallbackName || 'UsuÃ¡rio';
+  const username = profile?.username || fallbackUsername || '';
+  const status = profile?.status || 'offline';
+  const bio = profile?.bio || profile?.aboutMe || '';
+  let memberSince = '';
+  try {
+    const date = profile?.createdAt?.toDate?.();
+    if (date && !Number.isNaN(date.getTime())) {
+      memberSince = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(date);
+    }
+  } catch { /* An incomplete/legacy profile may not have a valid creation date. */ }
+
+  return <div className="modalBackdrop profileBackdrop" onClick={onClose}>
+    <section className="userProfileDialog" role="dialog" aria-modal="true" aria-label={`Perfil de ${displayName}`} onClick={event => event.stopPropagation()}>
+      <button className="modalClose" onClick={onClose} aria-label="Fechar perfil"><X/></button>
+      <div className="profileCover"/>
+      <Avatar name={displayName} src={profile?.photoURL || fallbackPhoto} className="profileDialogAvatar"/>
+      <div className="profileDialogIdentity">
+        <h2>{displayName}</h2>
+        {username && <div className="profileDialogUsername">@{username}</div>}
+      </div>
+      <div className="profileDialogDetails">
+        {loading ? <p className="muted">Carregando perfilâ€¦</p> : <>
+          <div className="profileInfoRow"><span className={`statusIndicator status-${status}`}/><span>{statusLabels[status] || 'Offline'}</span></div>
+          <div className="profileInfoBlock"><b>SOBRE MIM</b><p>{bio || 'Este usuÃ¡rio ainda nÃ£o adicionou uma descriÃ§Ã£o.'}</p></div>
+          {memberSince && <div className="profileInfoBlock"><b>MEMBRO DESDE</b><p>{memberSince}</p></div>}
+          {loadError && <small className="muted">Algumas informaÃ§Ãµes nÃ£o puderam ser atualizadas.</small>}
+        </>}
+      </div>
+    </section>
+  </div>;
+}
+
+=== C:\Users\supra\Desktop\meu discord 1.1\src\ui\VoiceRoom.tsx ===
+import { useEffect, useState } from 'react';
+import {
+  LiveKitRoom,
+  RoomAudioRenderer,
+  VideoTrack,
+  useLocalParticipant,
+  useRoomContext,
+  useTracks,
+  useParticipants,
+} from '@livekit/components-react';
+import { MediaDeviceFailure, Track } from 'livekit-client';
+import type { TrackReference } from '@livekit/components-core';
+import { Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff, SwitchCamera } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import type { Channel, Server } from '../lib/models';
+import { muteNotificationSounds, unmuteNotificationSounds } from '../lib/notificationSounds';
+
+const voiceUrl = import.meta.env.VITE_LIVEKIT_URL as string | undefined;
+const tokenUrl = import.meta.env.VITE_VOICE_TOKEN_URL as string | undefined;
+export function VoiceRoom({ channel, server, user, roomName, initialVideo = true, onLeave }: { channel: Channel; server: Server; user: User; roomName?: string; initialVideo?: boolean; onLeave?: () => void }) {
+  const [token, setToken] = useState('');
+  const [error, setError] = useState('');
+  const [left, setLeft] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const fetchToken = async () => {
+      try {
+        setError('');
+        if (!tokenUrl || !voiceUrl) throw new Error('Configure as URLs do LiveKit e do Worker no .env.local.');
+        const firebaseToken = await user.getIdToken();
+        const response = await fetch(tokenUrl, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${firebaseToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room: roomName || `${server.id}-${channel.id}` }),
+        });
+        const data = await response.json().catch(() => ({})) as { token?: string; error?: string };
+        if (!response.ok || !data.token) {
+          throw new Error(data.error ? `Worker: ${data.error}` : `NÃ£o foi possÃ­vel obter o token (HTTP ${response.status}).`);
+        }
+        if (active) setToken(data.token);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Falha ao iniciar a chamada.');
+      }
+    };
+    void fetchToken();
+    return () => { active = false; };
+  }, [attempt, channel.id, server.id, user, roomName]);
+
+  const retry = () => { setError(''); setLeft(false); setToken(''); setAttempt(value => value + 1); };
+  const disconnect = () => { setToken(''); setLeft(true); };
+
+  return <div className="voiceRoom">
+    <header className="chatHeader"><Video/><b>{channel.name}</b><span className="muted">{left ? 'Desconectado' : 'Sala de voz'}</span></header>
+    {error ? <div className="voiceError"><b>NÃ£o foi possÃ­vel conectar.</b><p>{error}</p><button className="primary" onClick={retry}>Tentar novamente</button></div>
+      : left ? <div className="voiceError"><p>VocÃª saiu da sala.</p><button className="primary" onClick={retry}>Entrar novamente</button></div>
+      : token ? <LiveKitRoom
+          token={token}
+          serverUrl={voiceUrl}
+          connect
+          audio
+          video={initialVideo ? { facingMode: 'user' } : false}
+          onDisconnected={() => { disconnect(); onLeave?.(); }}
+          onError={cause => { setError(mediaError(cause)); setToken(''); }}
+          onMediaDeviceFailure={(failure, kind) => setError(mediaFailure(failure, kind))}
+          className="liveKitRoom"
+        ><RoomAudioRenderer/><Room/></LiveKitRoom>
+      : <div className="voiceError">Conectando Ã  sala e solicitando acesso ao microfone e Ã  cÃ¢meraâ€¦</div>}
+  </div>;
+
+}
+
+function Room() {
+  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
+  const participants = useParticipants();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
+  const room = useRoomContext();
+  const [controlError, setControlError] = useState('');
+  const [maximizedTrackId, setMaximizedTrackId] = useState<string | null>(null);
+  const remoteParticipants = participants.filter(participant => !participant.isLocal);
+
+  useEffect(() => {
+    muteNotificationSounds();
+    return () => unmuteNotificationSounds();
+  }, []);
+  const remoteNames = remoteParticipants.map(participant => participant.name || participant.identity);
+  const connectionLabel = remoteNames.length
+    ? `Conectado com ${remoteNames.length === 1 ? remoteNames[0] : `${remoteNames.length} participantes`}`
+    : 'VocÃª estÃ¡ sozinho na chamada Â· aguardando a outra pessoa';
+
+  const runControl = async (action: () => Promise<unknown>) => {
+    try { setControlError(''); await action(); }
+    catch (cause) { setControlError(mediaError(cause)); }
+  };
+
+  const getTrackId = (track: TrackReference) => `${track.participant.identity}-${track.source}`;
+  const isTrackMaximized = (track: TrackReference) => maximizedTrackId === getTrackId(track);
+  const toggleMaximize = (track: TrackReference) => {
+    const trackId = getTrackId(track);
+    setMaximizedTrackId(prev => prev === trackId ? null : trackId);
+  };
+
+  const activeTracks = tracks.filter(track => track.publication?.track);
+  const maximizedTrack = activeTracks.find(isTrackMaximized);
+  const otherTracks = activeTracks.filter(track => !isTrackMaximized(track));
+
+  return <>
+    <div className={`callParticipantStatus ${remoteParticipants.length ? 'connected' : 'waiting'}`} role="status" aria-live="polite">
+      <span className="callParticipantStatusDot"/>{connectionLabel}
+    </div>
+    <div className={`videoGrid ${maximizedTrack ? 'hasMaximized' : ''}`}>
+      {maximizedTrack && (
+        <VideoTile
+          key={`${getTrackId(maximizedTrack)}-maximized`}
+          track={maximizedTrack}
+          isMaximized={true}
+          onToggleMaximize={() => toggleMaximize(maximizedTrack)}
+        />
+      )}
+      {otherTracks.length > 0
+        ? otherTracks.map(track => (
+            <VideoTile
+              key={getTrackId(track)}
+              track={track}
+              isMaximized={false}
+              onToggleMaximize={() => toggleMaximize(track)}
+            />
+          ))
+        : !maximizedTrack && <div className="voiceEmpty">VocÃª estÃ¡ na sala,<br/><small>ative a cÃ¢mera ou compartilhe sua tela.</small></div>}
+    </div>
+    {controlError&&<div className="chatError">{controlError}</div>}
+    <div className="mediaControls">
+      <button className={`mediaButton ${isMicrophoneEnabled ? '' : 'off'}`} title={isMicrophoneEnabled ? 'Desativar microfone' : 'Ativar microfone'} aria-label="Alternar microfone" onClick={() => void runControl(() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled))}>{isMicrophoneEnabled ? <Mic/> : <MicOff/>}</button>
+      <button className={`mediaButton ${isCameraEnabled ? '' : 'off'}`} title={isCameraEnabled ? 'Desativar cÃ¢mera' : 'Ativar cÃ¢mera'} aria-label="Alternar cÃ¢mera" onClick={() => void runControl(() => localParticipant.setCameraEnabled(!isCameraEnabled))}>{isCameraEnabled ? <Video/> : <VideoOff/>}</button>
+      <button className="mediaButton" title="Trocar cÃ¢mera" aria-label="Alternar cÃ¢mera frontal/traseira" onClick={() => void runControl(async () => {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cameras = devices.filter(device => device.kind === 'videoinput');
+        if (cameras.length >= 2) {
+          const publication = localParticipant.getTrackPublication(Track.Source.Camera);
+          const currentId = publication?.track?.mediaStreamTrack?.getSettings?.().deviceId;
+          const currentIndex = cameras.findIndex(camera => camera.deviceId === currentId);
+          const next = cameras[(currentIndex + 1) % cameras.length] ?? cameras[0];
+          await room.switchActiveDevice('videoinput', next.deviceId);
+          return;
+        }
+        const publication = localParticipant.getTrackPublication(Track.Source.Camera);
+        const currentFacing = publication?.track?.mediaStreamTrack?.getSettings?.().facingMode;
+        const nextFacing = currentFacing === 'environment' ? 'user' : 'environment';
+        await localParticipant.setCameraEnabled(false);
+        await localParticipant.setCameraEnabled(true, { facingMode: nextFacing });
+      })}><SwitchCamera/></button>
+      <button className={`mediaButton ${isScreenShareEnabled ? 'sharing' : ''}`} title={isScreenShareEnabled ? 'Parar compartilhamento' : 'Compartilhar tela'} aria-label="Alternar compartilhamento de tela" onClick={() => void runControl(() => localParticipant.setScreenShareEnabled(!isScreenShareEnabled, { audio: true, contentHint: 'detail', systemAudio: 'include' }))}><MonitorUp/></button>
+      <button className="mediaButton disconnect" title="Desconectar" aria-label="Desconectar da sala" onClick={() => void room.disconnect()}><PhoneOff/></button>
+    </div>
+  </>;
+}
+
+function VideoTile({ track, isMaximized, onToggleMaximize }: { track: TrackReference; isMaximized: boolean; onToggleMaximize: () => void }) {
+  return (
+    <div
+      className={`videoTile ${track.source === Track.Source.ScreenShare ? 'screenTile' : ''} ${isMaximized ? 'maximized' : ''}`}
+      onClick={onToggleMaximize}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleMaximize(); } }}
+      aria-label={isMaximized ? 'Clique para restaurar a visualizaÃ§Ã£o em grade' : 'Clique para maximizar este vÃ­deo'}
+    >
+      <VideoTrack trackRef={track} />
+      <div className="videoName">{track.participant.name || track.participant.identity}{track.participant.isSpeaking ? ' Â· falando' : ''}{track.source === Track.Source.ScreenShare ? ' Â· tela' : ''}</div>
+      {isMaximized && <div className="maximizeHint">Clique para restaurar</div>}
+    </div>
+  );
+}
+
+function mediaError(cause: unknown) {
+  const name = cause instanceof Error ? cause.name : '';
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return 'Permita o acesso ao microfone, cÃ¢mera ou compartilhamento de tela no navegador.';
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'NÃ£o encontrei o dispositivo de Ã¡udio ou vÃ­deo solicitado.';
+  if (name === 'NotReadableError' || name === 'TrackStartError') return 'O dispositivo estÃ¡ em uso por outro aplicativo.';
+  return cause instanceof Error ? cause.message : 'Falha ao controlar o dispositivo de mÃ­dia.';
+}
+
+function mediaFailure(failure?: MediaDeviceFailure, kind?: MediaDeviceKind) {
+  const label = kind === 'audioinput' ? 'microfone' : kind === 'videoinput' ? 'cÃ¢mera' : 'dispositivo de mÃ­dia';
+  if (failure === MediaDeviceFailure.PermissionDenied) return `Permita o acesso ao ${label} nas permissÃµes do navegador.`;
+  if (failure === MediaDeviceFailure.NotFound) return `NÃ£o encontrei um ${label} conectado.`;
+  if (failure === MediaDeviceFailure.DeviceInUse) return `O ${label} estÃ¡ em uso por outro aplicativo.`;
+  return `NÃ£o foi possÃ­vel iniciar o ${label}. Confira as permissÃµes e a conexÃ£o do dispositivo.`;
+}
