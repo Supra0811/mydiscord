@@ -315,8 +315,30 @@ function ParticipantTile({
   onVolumeChange: (volume: number) => void;
 }) {
   const { participant, stream, kind } = tile;
-  const hasVideo = Boolean(stream && stream.getVideoTracks().length > 0);
+  const [hasLiveFrame, setHasLiveFrame] = useState(false);
+  const hasVideoTrack = Boolean(stream && stream.getVideoTracks().length > 0);
   const showVolumeSlider = !participant.isLocal && kind === 'participant';
+
+  useEffect(() => {
+    if (!stream) {
+      setHasLiveFrame(false);
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    if (!track) {
+      setHasLiveFrame(false);
+      return;
+    }
+    setHasLiveFrame(track.readyState === 'live' && !track.muted);
+    const handleMute = () => setHasLiveFrame(false);
+    const handleUnmute = () => setHasLiveFrame(true);
+    track.addEventListener('mute', handleMute);
+    track.addEventListener('unmute', handleUnmute);
+    return () => {
+      track.removeEventListener('mute', handleMute);
+      track.removeEventListener('unmute', handleUnmute);
+    };
+  }, [stream]);
 
   return (
     <div
@@ -338,14 +360,20 @@ function ParticipantTile({
           : 'Clique para maximizar este mosaico'
       }
     >
-      {hasVideo && stream ? (
+      {hasVideoTrack && stream && (
         <StreamVideo
           stream={stream}
           muted={true}
           mirror={participant.isLocal && kind === 'participant'}
+          onFrameReady={() => setHasLiveFrame(true)}
         />
-      ) : (
-        <div className="voiceAvatarCard">
+      )}
+
+      {(!hasVideoTrack || !hasLiveFrame) && (
+        <div
+          className="voiceAvatarCard"
+          style={hasVideoTrack ? { position: 'absolute', inset: 0 } : undefined}
+        >
           <Avatar
             name={participant.displayName}
             src={participant.photoURL}
@@ -393,19 +421,41 @@ function StreamVideo({
   stream,
   muted,
   mirror,
+  onFrameReady,
 }: {
   stream: MediaStream;
   muted: boolean;
   mirror: boolean;
+  onFrameReady?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
+
+    const resumePlayback = () => {
+      void el.play().catch(() => undefined);
+      if (el.videoWidth > 0) {
+        onFrameReady?.();
+      }
+    };
+
     el.srcObject = stream;
-    void el.play().catch(() => undefined);
-  }, [stream]);
+    resumePlayback();
+
+    el.addEventListener('loadeddata', resumePlayback);
+    el.addEventListener('resize', resumePlayback);
+
+    const tracks = stream.getVideoTracks();
+    tracks.forEach(t => t.addEventListener('unmute', resumePlayback));
+
+    return () => {
+      el.removeEventListener('loadeddata', resumePlayback);
+      el.removeEventListener('resize', resumePlayback);
+      tracks.forEach(t => t.removeEventListener('unmute', resumePlayback));
+    };
+  }, [stream, onFrameReady]);
 
   return (
     <video

@@ -338,10 +338,15 @@ export function useP2PRoom({
 
   const classifyRemoteStreams = useCallback(
     (bundle: PeerConnectionBundle, remoteDoc?: RemotePeerDoc) => {
-      // Garante que toda track de vídeo ativa em pc.getReceivers() esteja registada
-      for (const receiver of bundle.pc.getReceivers()) {
-        const track = receiver.track;
+      const receivingTrackIds = new Set<string>();
+
+      for (const transceiver of bundle.pc.getTransceivers()) {
+        const dir = transceiver.currentDirection ?? transceiver.direction;
+        if (dir !== 'recvonly' && dir !== 'sendrecv') continue;
+
+        const track = transceiver.receiver.track;
         if (track && track.kind === 'video' && track.readyState === 'live') {
+          receivingTrackIds.add(track.id);
           const exists = bundle.remoteVideoStreams.some(s =>
             s.getVideoTracks().some(t => t.id === track.id)
           );
@@ -352,9 +357,20 @@ export function useP2PRoom({
       }
 
       const aliveStreams = bundle.remoteVideoStreams.filter(stream =>
-        stream.getVideoTracks().some(t => t.readyState === 'live')
+        stream
+          .getVideoTracks()
+          .some(t => t.readyState === 'live' && receivingTrackIds.has(t.id))
       );
       bundle.remoteVideoStreams = aliveStreams;
+
+      const pickPreferred = (streams: MediaStream[]): MediaStream | null => {
+        if (!streams.length) return null;
+        return (
+          streams.find(s => s.getVideoTracks().some(t => !t.muted)) ||
+          streams[0] ||
+          null
+        );
+      };
 
       const prevCamId = bundle.cameraStream?.id || null;
       const prevScreenId = bundle.screenStream?.id || null;
@@ -362,15 +378,18 @@ export function useP2PRoom({
       if (!remoteDoc || aliveStreams.length === 0) {
         if (!remoteDoc?.cameraOn) bundle.cameraStream = null;
         if (!remoteDoc?.screenSharing) bundle.screenStream = null;
-      } else if (remoteDoc.screenSharing && aliveStreams.length === 1) {
-        bundle.screenStream = aliveStreams[0];
-        bundle.cameraStream = null;
       } else if (remoteDoc.screenSharing && !remoteDoc.cameraOn) {
         bundle.cameraStream = null;
-        bundle.screenStream = aliveStreams[aliveStreams.length - 1] || null;
+        const byScreenId = remoteDoc.screenStreamId
+          ? aliveStreams.find(s => s.id === remoteDoc.screenStreamId)
+          : undefined;
+        bundle.screenStream = byScreenId || pickPreferred(aliveStreams);
       } else if (remoteDoc.cameraOn && !remoteDoc.screenSharing) {
         bundle.screenStream = null;
-        bundle.cameraStream = aliveStreams[aliveStreams.length - 1] || null;
+        const byCamId = remoteDoc.cameraStreamId
+          ? aliveStreams.find(s => s.id === remoteDoc.cameraStreamId)
+          : undefined;
+        bundle.cameraStream = byCamId || pickPreferred(aliveStreams);
       } else if (remoteDoc.cameraOn && remoteDoc.screenSharing) {
         const byScreenId = remoteDoc.screenStreamId
           ? aliveStreams.find(s => s.id === remoteDoc.screenStreamId)
@@ -381,10 +400,14 @@ export function useP2PRoom({
 
         if (byScreenId) {
           bundle.screenStream = byScreenId;
-          bundle.cameraStream = aliveStreams.find(s => s.id !== byScreenId.id) || null;
+          bundle.cameraStream = pickPreferred(
+            aliveStreams.filter(s => s.id !== byScreenId.id)
+          );
         } else if (byCamId) {
           bundle.cameraStream = byCamId;
-          bundle.screenStream = aliveStreams.find(s => s.id !== byCamId.id) || null;
+          bundle.screenStream = pickPreferred(
+            aliveStreams.filter(s => s.id !== byCamId.id)
+          );
         } else {
           bundle.cameraStream = aliveStreams[0] || null;
           bundle.screenStream = aliveStreams[1] || null;
@@ -441,6 +464,9 @@ export function useP2PRoom({
       };
 
       pc.ontrack = event => {
+        const dir = event.transceiver?.currentDirection ?? event.transceiver?.direction;
+        if (dir === 'sendonly' || dir === 'inactive') return;
+
         const track = event.track;
         const incomingStream = event.streams[0] || new MediaStream([track]);
         const latestDoc = remoteDocsRef.current[remote.uid] || remote;
@@ -1002,6 +1028,15 @@ export function useP2PRoom({
       } else {
         let displayMedia: MediaStream;
 
+        const screenConstraints: DisplayMediaStreamOptions = {
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            frameRate: { ideal: 24, max: 30 },
+          },
+          audio: true,
+        };
+
         if (isAndroidNativeScreenShare()) {
           displayMedia = await startAndroidScreenShare();
         } else {
@@ -1010,10 +1045,7 @@ export function useP2PRoom({
             return;
           }
           try {
-            displayMedia = await navigator.mediaDevices.getDisplayMedia({
-              video: true,
-              audio: true,
-            });
+            displayMedia = await navigator.mediaDevices.getDisplayMedia(screenConstraints);
           } catch (err) {
             if (
               err instanceof Error &&
@@ -1022,7 +1054,7 @@ export function useP2PRoom({
               throw err;
             }
             displayMedia = await navigator.mediaDevices.getDisplayMedia({
-              video: true,
+              video: screenConstraints.video,
               audio: false,
             });
           }
@@ -1030,6 +1062,7 @@ export function useP2PRoom({
 
         const videoTrack = displayMedia.getVideoTracks()[0];
         if (!videoTrack) return;
+        videoTrack.contentHint = 'detail';
         const audioTrack = displayMedia.getAudioTracks()[0] || null;
 
         localScreenTrackRef.current = videoTrack;
@@ -1043,17 +1076,25 @@ export function useP2PRoom({
         if (audioTrack) localScreenContainerRef.current.addTrack(audioTrack);
 
         for (const bundle of connectionsRef.current.values()) {
-          const sender = bundle.pc.addTrack(videoTrack, localScreenContainerRef.current);
-          if (audioTrack) bundle.pc.addTrack(audioTrack, localScreenContainerRef.current);
+          const transceiver = bundle.pc.addTransceiver(videoTrack, {
+            direction: 'sendonly',
+            streams: [localScreenContainerRef.current],
+            sendEncodings: [{ maxBitrate: 1_500_000, maxFramerate: 30 }],
+          });
+          if (audioTrack) {
+            bundle.pc.addTransceiver(audioTrack, {
+              direction: 'sendonly',
+              streams: [localScreenContainerRef.current],
+            });
+          }
 
           if (
             isAndroidNativeScreenShare() &&
             typeof RTCRtpSender !== 'undefined' &&
             'getCapabilities' in RTCRtpSender
           ) {
-            const transceiver = bundle.pc.getTransceivers().find(t => t.sender === sender);
             const caps = RTCRtpSender.getCapabilities?.('video');
-            if (transceiver && caps?.codecs && 'setCodecPreferences' in transceiver) {
+            if (caps?.codecs && 'setCodecPreferences' in transceiver) {
               const vp8 = caps.codecs.filter(c => c.mimeType.toLowerCase() === 'video/vp8');
               const rest = caps.codecs.filter(c => c.mimeType.toLowerCase() !== 'video/vp8');
               if (vp8.length > 0) {
