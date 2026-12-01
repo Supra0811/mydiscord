@@ -4,9 +4,16 @@ compatibility_date = "2025-01-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "mensagens-8683c"
-LIVEKIT_URL = "wss://mydiscord-gusxbzga.livekit.cloud"
 SUPABASE_URL = "https://okpzbvwqloihpdmdzimd.supabase.co"
 SUPABASE_BUCKET = "MyDiscord"
+
+[[ratelimits]]
+name = "UPLOAD_RATE_LIMITER"
+namespace_id = "20261201"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
 
 [triggers]
 crons = []

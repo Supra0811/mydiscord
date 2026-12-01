@@ -22,9 +22,25 @@ service cloud.firestore {
       return isSignedIn() && serverData(serverId).ownerId == request.auth.uid;
     }
 
+    function isServerAdmin(serverId) {
+      let data = serverData(serverId);
+      return isSignedIn()
+        && request.auth.uid in data.memberIds
+        && data.adminIds is list
+        && request.auth.uid in data.adminIds;
+    }
+
     function isDmParticipant(dmId) {
       return isSignedIn()
         && request.auth.uid in get(/databases/$(database)/documents/dms/$(dmId)).data.participantIds;
+    }
+
+    // roomId no formato srv_{serverId}_{channelId} ou dm_{dmId}_{callId}
+    function isVoiceRoomParticipant(roomId) {
+      return isSignedIn() && (
+        (roomId.matches('srv_[A-Za-z0-9-]+_.+') && isServerMember(roomId.split('_')[1]))
+        || (roomId.matches('dm_[A-Za-z0-9-]+_.+') && isDmParticipant(roomId.split('_')[1]))
+      );
     }
 
     // Perfis de utilizadores
@@ -58,21 +74,27 @@ service cloud.firestore {
         // 1. Dono do servidor pode alterar qualquer campo
         resource.data.ownerId == request.auth.uid
 
-        // 2. Admins podem alterar nome, ícone e link de convite
+        // 2. Admins ativos podem alterar nome e ícone
         || (
-          'adminIds' in resource.data
-          && resource.data.adminIds is list
-          && request.auth.uid in resource.data.adminIds
+          isServerAdmin(serverId)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'iconURL', 'iconPath', 'inviteCode'])
+            .hasOnly(['name', 'iconURL', 'iconPath'])
         )
 
-        // 3. Membro a sair do servidor
+        // 2b. Admins podem remover o antigo inviteCode público (legado)
+        || (
+          isServerAdmin(serverId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
+          && !('inviteCode' in request.resource.data)
+        )
+
+        // 3. Membro a sair do servidor (apenas remove a si próprio)
         || (
           request.auth.uid in resource.data.memberIds
           && !(request.auth.uid in request.resource.data.memberIds)
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['memberIds', 'adminIds'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
         )
 
         // 4. Novo membro a entrar através de um código de convite válido
@@ -82,8 +104,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
           && request.resource.data.memberIds.hasAll(resource.data.memberIds)
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
-          && exists(/databases/$(database)/documents/servers/$(serverId)/joinRequests/$(request.auth.uid))
-          && get(/databases/$(database)/documents/servers/$(serverId)/joinRequests/$(request.auth.uid)).data.inviteCode == resource.data.inviteCode
+          && exists(/databases/$(database)/documents/servers/$(serverId)/private/invite)
+          && get(/databases/$(database)/documents/servers/$(serverId)/private/invite).data.code
+            == get(/databases/$(database)/documents/servers/$(serverId)/joinRequests/$(request.auth.uid)).data.inviteCode
         )
       );
 
@@ -91,7 +114,17 @@ service cloud.firestore {
 
       // Pedidos temporários de entrada por convite
       match /joinRequests/{reqUid} {
-        allow read, write: if isOwner(reqUid);
+        allow read, delete: if isOwner(reqUid);
+        allow create, update: if isOwner(reqUid)
+          && exists(/databases/$(database)/documents/servers/$(serverId)/private/invite)
+          && request.resource.data.inviteCode
+            == get(/databases/$(database)/documents/servers/$(serverId)/private/invite).data.code;
+      }
+
+      // Código de convite privado: nunca é exposto na leitura pública do servidor
+      match /private/invite {
+        allow read, create, update: if isServerOwner(serverId) || isServerAdmin(serverId);
+        allow delete: if isServerOwner(serverId);
       }
 
       // Canais de texto e salas de voz do servidor
@@ -164,13 +197,15 @@ service cloud.firestore {
     // Sinalização WebRTC P2P (salas de voz de servidor e chamadas DM)
     match /voiceRooms/{roomId} {
       match /peers/{peerUid} {
-        allow read: if isSignedIn();
-        allow write: if isOwner(peerUid);
+        allow read: if isVoiceRoomParticipant(roomId);
+        allow write: if isOwner(peerUid) && isVoiceRoomParticipant(roomId);
       }
 
       match /signals/{signalId} {
-        allow read, delete: if isSignedIn() && resource.data.toUid == request.auth.uid;
-        allow create: if isSignedIn() && request.resource.data.fromUid == request.auth.uid;
+        allow read, delete: if isVoiceRoomParticipant(roomId)
+          && resource.data.toUid == request.auth.uid;
+        allow create: if isVoiceRoomParticipant(roomId)
+          && request.resource.data.fromUid == request.auth.uid;
         allow update: if false;
       }
     }

@@ -1,23 +1,52 @@
-import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+interface RateLimitBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
 
 interface Env {
   FIREBASE_PROJECT_ID: string;
-  LIVEKIT_URL: string;
-  LIVEKIT_API_KEY: string;
-  LIVEKIT_API_SECRET: string;
   SUPABASE_URL: string;
   SUPABASE_BUCKET: string;
   SUPABASE_STORAGE_KEY: string;
+  UPLOAD_RATE_LIMITER?: RateLimitBinding;
 }
 
 const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
-const cors = {
-  'Access-Control-Allow-Origin': '*',
+
+// Origens reais da aplicação (web, Android/iOS via Capacitor e desktop).
+const ALLOWED_ORIGINS = new Set([
+  'https://mensagens-8683c.web.app',
+  'https://mensagens-8683c.firebaseapp.com',
+  'capacitor://localhost',
+  'https://localhost',
+  'http://localhost',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'file://',
+  'null',
+]);
+
+const BASE_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Max-Age': '86400',
   'Content-Type': 'application/json',
 };
+
+function corsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get('Origin');
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    return { ...BASE_CORS_HEADERS, 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
+  }
+  return BASE_CORS_HEADERS;
+}
+
+function isAllowedOrigin(request: Request): boolean {
+  const origin = request.headers.get('Origin');
+  return !origin || ALLOWED_ORIGINS.has(origin);
+}
+
 const IMAGE_LIMIT = 10 * 1024 * 1024;
 const VIDEO_LIMIT = 50 * 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
@@ -27,7 +56,6 @@ const STORAGE_HEADROOM_BYTES = 25 * 1024 * 1024;
 const STORAGE_PAGE_SIZE = 1000;
 const MAX_SCANNED_OBJECTS = 25_000;
 
-function json(data: unknown, status = 200) { return Response.json(data, { status, headers: cors }); }
 function safeSegment(value: string) { return /^[a-zA-Z0-9_-]{1,128}$/.test(value); }
 function cleanName(value: string) { return value.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'file'; }
 
@@ -134,11 +162,17 @@ async function makeStorageRoom(env: Env, incomingBytes: number): Promise<void> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (!['GET', 'POST'].includes(request.method)) return json({ error: 'Method not allowed' }, 405);
+    const reply = (data: unknown, status = 200) =>
+      Response.json(data, { status, headers: corsHeaders(request) });
+
+    if (!isAllowedOrigin(request)) {
+      return reply({ error: 'Origem não autorizada.' }, 403);
+    }
+    if (request.method === 'OPTIONS') return new Response(null, { headers: corsHeaders(request) });
+    if (!['GET', 'POST'].includes(request.method)) return reply({ error: 'Method not allowed' }, 405);
 
     const auth = request.headers.get('Authorization');
-    if (!auth?.startsWith('Bearer ')) return json({ error: 'Faça login novamente para continuar.' }, 401);
+    if (!auth?.startsWith('Bearer ')) return reply({ error: 'Faça login novamente para continuar.' }, 401);
     const idToken = auth.slice(7);
     let payload;
     try {
@@ -146,35 +180,30 @@ export default {
         issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
         audience: env.FIREBASE_PROJECT_ID,
       }));
-    } catch { return json({ error: 'Sessão inválida. Entre novamente.' }, 401); }
+    } catch { return reply({ error: 'Sessão inválida. Entre novamente.' }, 401); }
     const uid = payload.sub;
-    if (!uid) return json({ error: 'Sessão inválida.' }, 401);
+    if (!uid) return reply({ error: 'Sessão inválida.' }, 401);
 
     try {
-      if (url.pathname === '/token') {
-        const body = await request.json() as { room?: string };
-        const room = body.room;
-        if (!room || room.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(room)) return json({ error: 'Sala inválida.' }, 400);
-        const now = Math.floor(Date.now() / 1000);
-        const token = await new SignJWT({ video: { roomJoin: true, room }, name: String(payload.name || uid), metadata: JSON.stringify({ uid }) })
-          .setProtectedHeader({ alg: 'HS256', typ: 'JWT' }).setIssuer(env.LIVEKIT_API_KEY).setSubject(uid)
-          .setAudience('livekit').setIssuedAt(now).setExpirationTime(now + 3600)
-          .sign(new TextEncoder().encode(env.LIVEKIT_API_SECRET));
-        return json({ token });
-      }
-
       if (url.pathname === '/media/upload') {
+        if (env.UPLOAD_RATE_LIMITER) {
+          const { success } = await env.UPLOAD_RATE_LIMITER.limit({ key: `media-upload:${uid}` });
+          if (!success) {
+            return reply({ error: 'Muitos envios em pouco tempo. Aguarde um minuto e tente novamente.' }, 429);
+          }
+        }
+
         const form = await request.formData();
         const files = form.getAll('files').filter((value): value is File => value instanceof File);
         const scope = String(form.get('scope') || '');
-        if (!files.length || files.length > 5) return json({ error: 'Envie de 1 a 5 arquivos.' }, 400);
-        if (scope === 'profile' && files.length !== 1) return json({ error: 'Envie uma foto de perfil por vez.' }, 400);
+        if (!files.length || files.length > 5) return reply({ error: 'Envie de 1 a 5 arquivos.' }, 400);
+        if (scope === 'profile' && files.length !== 1) return reply({ error: 'Envie uma foto de perfil por vez.' }, 400);
         for (const file of files) {
           const isImage = IMAGE_TYPES.has(file.type);
           const isVideo = VIDEO_TYPES.has(file.type);
-          if (!isImage && !isVideo) return json({ error: `${file.name}: formato não permitido.` }, 415);
-          if (scope === 'profile' && (!isImage || file.size > 5 * 1024 * 1024)) return json({ error: 'Foto de perfil deve ser imagem de até 5 MB.' }, 413);
-          if (scope !== 'profile' && file.size > (isImage ? IMAGE_LIMIT : VIDEO_LIMIT)) return json({ error: `${file.name}: arquivo acima do limite permitido.` }, 413);
+          if (!isImage && !isVideo) return reply({ error: `${file.name}: formato não permitido.` }, 415);
+          if (scope === 'profile' && (!isImage || file.size > 5 * 1024 * 1024)) return reply({ error: 'Foto de perfil deve ser imagem de até 5 MB.' }, 413);
+          if (scope !== 'profile' && file.size > (isImage ? IMAGE_LIMIT : VIDEO_LIMIT)) return reply({ error: `${file.name}: arquivo acima do limite permitido.` }, 413);
         }
 
         let folder: string;
@@ -183,23 +212,23 @@ export default {
         } else if (scope === 'server') {
           const serverId = String(form.get('serverId') || ''), channelId = String(form.get('channelId') || '');
           const messageId = String(form.get('messageId') || '');
-          if (![serverId, channelId, messageId].every(safeSegment)) return json({ error: 'Destino inválido.' }, 400);
-          if (!await verifyMembership(env, idToken, `servers/${serverId}/channels/${channelId}`)) return json({ error: 'Você não tem acesso a este canal.' }, 403);
+          if (![serverId, channelId, messageId].every(safeSegment)) return reply({ error: 'Destino inválido.' }, 400);
+          if (!await verifyMembership(env, idToken, `servers/${serverId}/channels/${channelId}`)) return reply({ error: 'Você não tem acesso a este canal.' }, 403);
           folder = `server/${serverId}/${channelId}/${uid}/${messageId}`;
         } else if (scope === 'dm') {
           const conversationId = String(form.get('conversationId') || ''), messageId = String(form.get('messageId') || '');
-          if (![conversationId, messageId].every(safeSegment)) return json({ error: 'Conversa inválida.' }, 400);
-          if (!await verifyMembership(env, idToken, `dms/${conversationId}`)) return json({ error: 'Você não participa desta conversa.' }, 403);
+          if (![conversationId, messageId].every(safeSegment)) return reply({ error: 'Conversa inválida.' }, 400);
+          if (!await verifyMembership(env, idToken, `dms/${conversationId}`)) return reply({ error: 'Você não participa desta conversa.' }, 403);
           folder = `dm/${conversationId}/${uid}/${messageId}`;
-        } else return json({ error: 'Destino inválido.' }, 400);
+        } else return reply({ error: 'Destino inválido.' }, 400);
 
         const incomingBytes = files.reduce((sum, file) => sum + file.size, 0);
         try { await makeStorageRoom(env, incomingBytes); }
         catch (error) {
           const detail = error instanceof Error ? error.message : '';
           console.error('Supabase Storage quota preflight failed:', detail);
-          if (detail.includes('occupied by profile')) return json({ error: 'O espaço livre está ocupado por fotos de perfil. Apague uma foto de perfil antiga ou libere espaço no Supabase.' }, 507);
-          return json({ error: 'Não foi possível verificar o espaço do Supabase; nenhum arquivo novo foi enviado.' }, 503);
+          if (detail.includes('occupied by profile')) return reply({ error: 'O espaço livre está ocupado por fotos de perfil. Apague uma foto de perfil antiga ou libere espaço no Supabase.' }, 507);
+          return reply({ error: 'Não foi possível verificar o espaço do Supabase; nenhum arquivo novo foi enviado.' }, 503);
         }
 
         const base = env.SUPABASE_URL.replace(/\/$/, '');
@@ -217,25 +246,25 @@ export default {
           }
         } catch {
           await deleteStorageObjects(env, attachments.map(item => item.path)).catch(() => undefined);
-          return json({ error: 'O armazenamento recusou o arquivo. Confira o espaço gratuito disponível.' }, 502);
+          return reply({ error: 'O armazenamento recusou o arquivo. Confira o espaço gratuito disponível.' }, 502);
         }
-        return json({ attachments });
+        return reply({ attachments });
       }
 
       if (url.pathname === '/media/delete') {
         const body = await request.json() as { paths?: unknown };
-        if (!Array.isArray(body.paths) || body.paths.length > 5) return json({ error: 'Lista inválida.' }, 400);
+        if (!Array.isArray(body.paths) || body.paths.length > 5) return reply({ error: 'Lista inválida.' }, 400);
         const paths = body.paths.filter((value): value is string => typeof value === 'string' && (
           value.startsWith(`profile/${uid}/`) || (value.startsWith('server/') && value.split('/')[3] === uid) || (value.startsWith('dm/') && value.split('/')[2] === uid)
         ));
-        if (!paths.length) return json({ ok: true });
+        if (!paths.length) return reply({ ok: true });
         try { await deleteStorageObjects(env, paths); }
-        catch { return json({ error: 'Não foi possível remover o arquivo.' }, 502); }
-        return json({ ok: true });
+        catch { return reply({ error: 'Não foi possível remover o arquivo.' }, 502); }
+        return reply({ ok: true });
       }
-      return json({ error: 'Rota não encontrada.' }, 404);
+      return reply({ error: 'Rota não encontrada.' }, 404);
     } catch {
-      return json({ error: 'Não foi possível concluir a solicitação.' }, 500);
+      return reply({ error: 'Não foi possível concluir a solicitação.' }, 500);
     }
   },
 };

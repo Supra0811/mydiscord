@@ -18,6 +18,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -673,16 +674,22 @@ function Workspace() {
         ownerId: user.uid,
         memberIds: [user.uid],
         adminIds: [],
-        inviteCode,
         createdAt: serverTimestamp(),
       });
+      try {
+        await setDoc(doc(db, 'servers', ref.id, 'private', 'invite'), {
+          code: inviteCode,
+          createdAt: serverTimestamp(),
+        });
+      } catch (e) {
+        setError(`Servidor criado, mas não consegui gerar o convite: ${message(e)}`);
+      }
       const newServer = {
         id: ref.id,
         name: name.trim(),
         ownerId: user.uid,
         memberIds: [user.uid],
         adminIds: [],
-        inviteCode,
         createdAt: null as never,
       } as Server;
       setActiveDm(null);
@@ -708,10 +715,19 @@ function Workspace() {
 
   const generateInvite = async () => {
     if (!server) return '';
-    let code = server.inviteCode;
+    const inviteRef = doc(db, 'servers', server.id, 'private', 'invite');
+    const inviteSnap = await getDoc(inviteRef);
+    const existing = inviteSnap.data()?.code;
+    let code = typeof existing === 'string' && existing ? existing : '';
     if (!code) {
       code = crypto.randomUUID().replace(/-/g, '');
-      await updateDoc(doc(db, 'servers', server.id), { inviteCode: code });
+      await setDoc(inviteRef, { code, createdAt: serverTimestamp() });
+    }
+    // Remove o campo público legado de servidores criados antes do convite privado.
+    if (Object.prototype.hasOwnProperty.call(server, 'inviteCode')) {
+      await updateDoc(doc(db, 'servers', server.id), { inviteCode: deleteField() }).catch(
+        () => undefined
+      );
     }
     return `${window.location.origin}/?serverInvite=${encodeURIComponent(`${server.id}.${code}`)}`;
   };
@@ -719,16 +735,26 @@ function Workspace() {
   const regenerateInvite = async () => {
     if (!server) return '';
     const code = crypto.randomUUID().replace(/-/g, '');
-    await updateDoc(doc(db, 'servers', server.id), { inviteCode: code });
+    await setDoc(doc(db, 'servers', server.id, 'private', 'invite'), {
+      code,
+      createdAt: serverTimestamp(),
+    });
+    if (Object.prototype.hasOwnProperty.call(server, 'inviteCode')) {
+      await updateDoc(doc(db, 'servers', server.id), { inviteCode: deleteField() }).catch(
+        () => undefined
+      );
+    }
     return `${window.location.origin}/?serverInvite=${encodeURIComponent(`${server.id}.${code}`)}`;
   };
 
   const leaveServer = async () => {
     if (!server || server.ownerId === user.uid) return;
     try {
+      if (activeCall?.kind === 'server' && activeCall.serverId === server.id) {
+        closeCall();
+      }
       await updateDoc(doc(db, 'servers', server.id), {
         memberIds: arrayRemove(user.uid),
-        adminIds: arrayRemove(user.uid),
       });
       setShowServerSettings(false);
       chooseHome();
@@ -775,6 +801,10 @@ function Workspace() {
         page.docs.forEach(item => batch.delete(item.ref));
         await batch.commit();
       }
+      stage = 'apagar convite privado';
+      await deleteDoc(doc(db, 'servers', server.id, 'private', 'invite')).catch(
+        () => undefined
+      );
       stage = 'apagar servidor';
       await deleteDoc(serverRef);
       setShowServerSettings(false);
@@ -920,7 +950,7 @@ function Workspace() {
                           setMinimized(false);
                         } else {
                           openCall({
-                            roomId: `server-${server.id}-${item.id}`,
+                            roomId: `srv_${server.id}_${item.id}`,
                             title: item.name,
                             subtitle: server.name,
                             kind: 'server',
@@ -1660,7 +1690,9 @@ function ServerSettingsDialog({
   const [deleting, setDeleting] = useState(false);
 
   const isOwner = server.ownerId === userId;
-  const isAdmin = Boolean(server.adminIds?.includes(userId));
+  const isAdmin = Boolean(
+    server.memberIds.includes(userId) && server.adminIds?.includes(userId)
+  );
   const canManage = isOwner || isAdmin;
 
   useEffect(() => {
@@ -1690,11 +1722,7 @@ function ServerSettingsDialog({
 
   const copyInvite = async () => {
     try {
-      const url = server.inviteCode
-        ? `${window.location.origin}/?serverInvite=${encodeURIComponent(
-            `${server.id}.${server.inviteCode}`
-          )}`
-        : await onInvite();
+      const url = await onInvite();
       setInviteUrl(url);
       await navigator.clipboard.writeText(url);
       setCopied(true);

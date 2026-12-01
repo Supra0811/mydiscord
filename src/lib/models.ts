@@ -20,7 +20,6 @@ export interface Server {
   ownerId: string;
   memberIds: string[];
   adminIds?: string[];
-  inviteCode?: string;
   createdAt: Timestamp;
 }
 

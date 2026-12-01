@@ -278,7 +278,7 @@ export function DmChat({
       const now = Date.now();
       setCall({ ...next, createdAt: now, heartbeatAt: now });
       openCall({
-        roomId: `dm-${conversation.id}-${callId}`,
+        roomId: `dm_${conversation.id}_${callId}`,
         title: otherName,
         subtitle: kind === 'video' ? 'Chamada de vídeo' : 'Chamada de voz',
         kind: 'dm',
@@ -300,7 +300,7 @@ export function DmChat({
       });
       setCall({ ...call, status: 'accepted', heartbeatAt: Date.now() });
       openCall({
-        roomId: `dm-${conversation.id}-${call.callId}`,
+        roomId: `dm_${conversation.id}_${call.callId}`,
         title: otherName,
         subtitle: call.kind === 'video' ? 'Chamada de vídeo' : 'Chamada de voz',
         kind: 'dm',

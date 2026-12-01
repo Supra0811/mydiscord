@@ -12,6 +12,8 @@ import android.util.Rational;
 import android.webkit.JavascriptInterface;
 import com.getcapacitor.BridgeActivity;
 
+import org.json.JSONObject;
+
 public class MainActivity extends BridgeActivity {
     private static final int REQUEST_CODE_SCREEN_CAPTURE = 9412;
     private boolean isCallActive = false;
@@ -92,9 +94,9 @@ public class MainActivity extends BridgeActivity {
 
     private void notifyScreenShareResult(boolean granted, String reason) {
         if (this.bridge != null && this.bridge.getWebView() != null) {
-            String safeReason = reason.replace("'", "\\'");
+            String quotedReason = JSONObject.quote(reason);
             String js = "window.dispatchEvent(new CustomEvent('android-screen-share-result', { detail: { granted: "
-                + granted + ", reason: '" + safeReason + "' } }));";
+                + granted + ", reason: " + quotedReason + " } }));";
             this.bridge.getWebView().post(() -> this.bridge.getWebView().evaluateJavascript(js, null));
         }
     }
