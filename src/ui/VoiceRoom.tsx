@@ -429,19 +429,25 @@ function StreamVideo({
   onFrameReady?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const onFrameReadyRef = useRef(onFrameReady);
+  onFrameReadyRef.current = onFrameReady;
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
 
     const resumePlayback = () => {
-      void el.play().catch(() => undefined);
+      if (el.paused) {
+        void el.play().catch(() => undefined);
+      }
       if (el.videoWidth > 0) {
-        onFrameReady?.();
+        onFrameReadyRef.current?.();
       }
     };
 
-    el.srcObject = stream;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
     resumePlayback();
 
     el.addEventListener('loadeddata', resumePlayback);
@@ -455,7 +461,7 @@ function StreamVideo({
       el.removeEventListener('resize', resumePlayback);
       tracks.forEach(t => t.removeEventListener('unmute', resumePlayback));
     };
-  }, [stream, onFrameReady]);
+  }, [stream]);
 
   return (
     <video
