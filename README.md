@@ -1,50 +1,139 @@
-# Chat em tempo real
+# Meu Discord
 
-Aplicação React + Firebase com autenticação Google/email, perfil com username único, servidores, canais, DMs, fotos e vídeos, e salas de voz/vídeo LiveKit.
+A cross-platform, real-time communication platform inspired by Discord, built with **React 18**, **TypeScript**, **Vite**, **Firebase**, and **Cloudflare Workers**. The application supports **Web**, **Desktop (Electron)**, and **Android (Capacitor)**, offering real-time text chat, communities with text and voice channels, direct messages (DMs), peer-to-peer WebRTC audio/video calls with screen sharing, and media attachments.
 
-## Executar localmente
+## Key Features
 
-1. Use Node.js 20+ e rode `npm install` e `npm run dev`.
-2. Copie `.env.example` para `.env.local` e preencha as variáveis Web do Firebase, `VITE_VOICE_TOKEN_URL`, `VITE_LIVEKIT_URL` e `VITE_GIPHY_API_KEY`.
-3. Ative Email/Password e Google no Firebase Authentication e crie o Firestore.
-4. Configure o Supabase Storage conforme a seção abaixo; o frontend não recebe a chave secreta do Supabase.
-5. Publique as regras Firestore com `firebase deploy --only firestore:rules`.
+* **Authentication & Profiles:** Sign in and sign up via email/password or Google account (with native Android sign-in via `@capacitor-firebase/authentication`), password reset, unique `@username` indexed in Firestore, profile avatar, bio, and real-time presence statuses (*Online*, *Idle*, *Do Not Disturb*, and *Offline* via heartbeat).
+* **Servers & Channels:** Create servers with custom icons, generate and rotate invite links validated via `joinRequests`, manage server admins, and organize channels by category (`text` and `voice`).
+* **Real-Time Messaging:** Channel and DM chat with typing indicators, `@username` autocomplete and mention highlighting, emoji reactions, pinned messages, message history search, read receipts (`readStatus`), and unread message counters.
+* **Media, Voice Notes & GIFs:**
+  * Up to 5 attachments per message (images up to 10 MB, videos up to 50 MB, and voice notes up to 15 MB).
+  * Built-in browser audio recorder (`MediaRecorder`) for voice messages.
+  * Trending and searchable GIF picker powered by the **GIPHY API**.
+* **Voice & Video Calls (WebRTC P2P):**
+  * Direct peer-to-peer mesh connections signaled via Firestore (`voiceRooms/{roomId}/signals`).
+  * Microphone mute/unmute, deafen mode, camera toggle with front/rear camera switching, adaptive screen sharing, active speaker detection, per-participant volume sliders (0% to 200%), and a floating mini-player.
+* **Multi-Platform Support:**
+  * **Desktop (Electron):** System tray icon with unread message badge count and external link handling in the default browser.
+  * **Android (Capacitor):** Automatic Picture-in-Picture (PiP) mode when leaving the app during active calls, plus a foreground service (`ScreenCaptureService` using `MediaProjection`) for native mobile screen sharing.
 
-## GIFs com GIPHY
+## Project Architecture
 
-Crie uma API key no [Developer Dashboard do GIPHY](https://developers.giphy.com/dashboard/) e configure `VITE_GIPHY_API_KEY` no `.env.local` antes de compilar. Essa chave é usada no navegador porque a API do GIPHY exige que as chamadas de busca e tendências sejam feitas no cliente. Ela ficará visível no bundle do frontend; use uma chave própria para Web e acompanhe/limite seu uso no dashboard. O seletor mostra GIFs em tendência quando a busca está vazia e exibe a atribuição “Powered by GIPHY”.
+```text
+├── android/                  # Native Android project (Capacitor + PiP + ScreenCaptureService)
+├── electron/                 # Desktop main and preload processes (Electron)
+├── public/                   # Public static assets
+├── src/
+│   ├── lib/
+│   │   ├── androidBridge.ts  # JS <-> Java bridge for Android PiP & screen sharing
+│   │   ├── auth.tsx          # Web and native Android authentication context
+│   │   ├── callState.ts      # DM call state and stale timeout management
+│   │   ├── firebase.ts       # Firebase App, Auth, and Firestore initialization
+│   │   ├── models.ts         # TypeScript interfaces (Profile, Server, Channel, ChatMessage, etc.)
+│   │   ├── notificationSounds.ts # Message & ringtone audio synthesis (Web Audio API)
+│   │   ├── p2pRoom.ts        # WebRTC P2P engine, transceivers, audio analyser & Firestore signaling
+│   │   ├── presence.ts       # Presence heartbeat and automatic inactivity detection
+│   │   └── uploads.ts        # File validation and upload client for the Cloudflare Worker
+│   ├── store/                # Lightweight global state stores with Zustand (chat.ts, call.ts)
+│   └── ui/                   # React UI components (App, Chat, DmChat, VoiceRoom, Pickers, etc.)
+├── worker/                   # Cloudflare Worker (secure upload proxy for Supabase Storage)
+├── capacitor.config.ts       # Capacitor Android configuration
+├── firebase.json             # Firebase Hosting and Firestore rules configuration
+└── firestore.rules           # Cloud Firestore security and authorization rules
+```
 
-## Fotos e vídeos com Supabase Storage
+### Secure Media Upload Flow
 
-O projeto Supabase configurado é `okpzbvwqloihpdmdzimd`; ele já tem o bucket público `MyDiscord`, com limite global Free de 50 MB por arquivo. O plano Free inclui 1 GB de armazenamento e projetos podem pausar após uma semana sem atividade. O Worker valida tipos e tamanhos (imagens até 10 MB, vídeos até 50 MB, fotos de perfil até 5 MB). Não crie políticas de escrita pública.
+To avoid exposing administrative storage keys in client bundles while staying within free-tier limits:
 
-No Worker, configure estas variáveis:
+1. The frontend uploads files alongside the user's **Firebase ID Token** to the **Cloudflare Worker** (`/media/upload`).
+2. The Worker cryptographically verifies the Firebase JWT via Google's JWKS endpoint and checks Firestore membership for the target channel or DM before accepting files.
+3. Before writing to **Supabase Storage**, the Worker checks total bucket usage (1 GB free limit). If needed, it automatically evicts the oldest message attachments (`server/` and `dm/`) until 25 MB of headroom is available, always preserving user profile avatars (`profile/`).
 
-- `SUPABASE_URL`: `https://okpzbvwqloihpdmdzimd.supabase.co` (já definido em `worker/wrangler.toml`).
-- `SUPABASE_BUCKET`: `MyDiscord` (já definido em `worker/wrangler.toml`).
-- Secret `SUPABASE_STORAGE_KEY`: crie uma chave secreta (`sb_secret_...`) em `Project Settings → API Keys` e cadastre como secret no Cloudflare. O Worker também aceita a chave legacy `service_role` (`eyJ...`) durante a transição. Nunca coloque essa chave no `.env` do frontend, GitHub ou Firebase Hosting.
-- Mantenha `FIREBASE_PROJECT_ID`, `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` configurados como no setup de voz.
+## Prerequisites
 
-As rotas `/media/upload` e `/media/delete` validam o Firebase ID token no Worker. O Worker também confirma acesso ao canal/conversa pelas regras do Firestore antes do upload. Anexos aceitam até cinco arquivos por mensagem: imagens de até 10 MB, vídeos de até 50 MB e foto de perfil até 5 MB. Os caminhos de perfil ficam separados dos caminhos de servidor/DM.
+* **Node.js** 20 or higher
+* A **Firebase** project (Authentication with Email/Password and Google enabled, Cloud Firestore, and Firebase Hosting)
+* A **Supabase** project with a public Storage bucket
+* A **Cloudflare** account (Workers) to host the media proxy
+* A **GIPHY** Web API key (optional, for GIF search)
+* **Android Studio** / JDK 17+ (only required to build the Android APK)
 
-## Worker de voz e mídia
+## Local Setup & Development
 
-No diretório `worker/`, rode `npm install`, depois `npx wrangler login` e `npx wrangler deploy`. O `wrangler.toml` aponta para o Worker `broken-bread-a773`; confira esse nome antes de publicar se o script no Cloudflare tiver outro nome. Cadastre o segredo com `npx wrangler secret put SUPABASE_STORAGE_KEY` e, se ainda não estiverem cadastrados, `npx wrangler secret put LIVEKIT_API_KEY` e `npx wrangler secret put LIVEKIT_API_SECRET`. O ID do projeto Firebase e URLs são variáveis públicas do Worker; as chaves secretas ficam fora do código.
+### 1. Install Dependencies
 
-## Publicar o frontend
+```bash
+NODE_ENV=development npm install --include=dev
+```
 
-Na raiz do projeto: `npm run build` e `firebase deploy` (Hosting e regras Firestore). O Firebase Storage não é usado pelo app.
+### 2. Configure Frontend Environment Variables
 
-## Dados Firestore
+Create a `.env.local` file in the project root with your Firebase credentials, Cloudflare Worker URL, and GIPHY API key:
 
-- `users/{uid}`: `uid`, `username`, `usernameLower`, `displayName`, `photoURL`, `photoPath`, `status`, `createdAt`.
-- `usernames/{usernameLower}`: índice de unicidade com `uid` e `createdAt`.
-- `servers/{serverId}`: `name`, `iconURL`, `ownerId`, `memberIds[]`, `adminIds[]`, `inviteCode`, `createdAt`.
-- `servers/{serverId}/channels/{channelId}`: `serverId`, `name`, `type` (`text|voice`), `category`, `position`.
-- `servers/{serverId}/channels/{channelId}/messages/{messageId}`: autor, texto, `attachments[]` e `createdAt`.
-- `dms/{conversationId}` e subcoleção `messages`: participantes, chamadas ativas, mensagens e anexos.
-- `servers/{serverId}/joinRequests/{uid}`: validação temporária do convite durante entrada no servidor.
+```env
+VITE_FIREBASE_API_KEY=your_api_key
+VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your_project_id
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+VITE_FIREBASE_APP_ID=your_app_id
 
-Quando um envio faria o bucket ultrapassar 1 GB, o Worker lista objetos do Storage e apaga mídias de mensagem mais antigas (`server/` e `dm/`) até reservar 25 MB. Ele nunca seleciona `profile/`. Os links Firestore de arquivos removidos continuam nos documentos, e a interface mostra “Mídia indisponível ou removida” quando o arquivo não carrega. Cada mensagem aceita até cinco anexos, com soma máxima de 50 MB. Se o espaço restante estiver ocupado por fotos de perfil ou arquivos fora das pastas de mensagem, o upload falha com aviso em vez de apagar perfis.
+VITE_VOICE_TOKEN_URL=https://your-worker.workers.dev
+VITE_GIPHY_API_KEY=your_giphy_api_key
+```
 
-As inscrições em tempo real usam `onSnapshot` e retornam suas funções de cleanup no `useEffect`; mensagens estão limitadas aos 100 documentos mais recentes em cada inscrição.
+### 3. Configure and Deploy the Cloudflare Worker
+
+Inside the `worker/` directory:
+
+```bash
+cd worker
+npm install
+npx wrangler login
+npx wrangler secret put SUPABASE_STORAGE_KEY
+npx wrangler deploy
+```
+
+Ensure `FIREBASE_PROJECT_ID`, `SUPABASE_URL`, and `SUPABASE_BUCKET` in `worker/wrangler.toml` match your projects.
+
+### 4. Deploy Firestore Security Rules
+
+From the project root:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+### 5. Run in Development Mode
+
+* **Web:**
+  ```bash
+  npm run dev
+  ```
+
+* **Desktop (Electron):**
+  ```bash
+  npm run dev
+  # In a second terminal:
+  npm run electron
+  ```
+
+## Build & Deployment
+
+### Web (Firebase Hosting)
+
+```bash
+npm run build
+firebase deploy --only hosting
+```
+
+### Android (Capacitor)
+
+```bash
+npm run build
+npx cap sync android
+cd android && ./gradlew assembleDebug
+```
+
+The generated APK will be available at `android/app/build/outputs/apk/debug/app-debug.apk`.
