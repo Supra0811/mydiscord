@@ -49,6 +49,12 @@ import {
   testNotificationSounds,
 } from '../lib/notificationSounds';
 import { isCallStale } from '../lib/callState';
+import { message } from '../lib/errors';
+import { Login } from './auth/Login';
+import { Onboard } from './auth/Onboard';
+import { AuroraBackground } from '../components/brand/AuroraBackground';
+import { ShimmerText } from '../components/spellui/shimmer-text';
+import { Spinner } from '../components/spellui/spinner';
 import { setAndroidCallActive, useAndroidPip } from '../lib/androidBridge';
 import {
   getEffectiveStatus,
@@ -176,6 +182,8 @@ function Workspace() {
 
   // Subscreve servidores do utilizador
   useEffect(() => {
+    // Evita reutilizar servidores da sessão anterior ao trocar de conta.
+    setServers([]);
     if (!user) return;
     return onSnapshot(
       query(collection(db, 'servers'), where('memberIds', 'array-contains', user.uid)),
@@ -533,7 +541,17 @@ function Workspace() {
     window.electronAPI?.setUnreadCount?.(totalUnreadCount);
   }, [totalUnreadCount]);
 
-  if (loading) return <div className="loading">Conectando…</div>;
+  if (loading) {
+    return (
+      <div className="loading">
+        <AuroraBackground />
+        <div className="loadingCard">
+          <ShimmerText className="loadingTitle">Conectando…</ShimmerText>
+          <Spinner size={26} label="Conectando ao Lume" />
+        </div>
+      </div>
+    );
+  }
   if (!user) {
     return (
       <Login
@@ -1303,6 +1321,11 @@ function Workspace() {
           onLogout={async () => {
             await markUserOffline(user.uid);
             await logout();
+            setError('');
+            setServer(null);
+            setChannel(null);
+            setServers([]);
+            setChannelsByServer({});
           }}
         />
       )}
@@ -1331,10 +1354,6 @@ function Workspace() {
   );
 }
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message : 'Não foi possível concluir. Tente novamente.';
-}
-
 function timestampMillis(value: unknown): number {
   if (typeof value === 'number') return value;
   if (
@@ -1346,163 +1365,6 @@ function timestampMillis(value: unknown): number {
     return (value as { toMillis: () => number }).toMillis();
   }
   return 0;
-}
-
-function Login({
-  onLogin,
-  onSignup,
-  onGoogle,
-  onResetPassword,
-  error,
-  setError,
-}: {
-  onLogin: (e: string, p: string) => Promise<void>;
-  onSignup: (e: string, p: string) => Promise<void>;
-  onGoogle: () => Promise<void>;
-  onResetPassword: (email: string) => Promise<void>;
-  error: string;
-  setError: (s: string) => void;
-}) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [create, setCreate] = useState(false);
-
-  const run = async (fn: () => Promise<void>) => {
-    try {
-      setError('');
-      await fn();
-    } catch (e) {
-      setError(message(e));
-    }
-  };
-
-  const reset = async () => {
-    if (!email.trim()) {
-      setError('Digite seu email para receber o link de recuperação.');
-      return;
-    }
-    try {
-      setError('');
-      await onResetPassword(email);
-      setError('Email de recuperação enviado. Verifique sua caixa de entrada e spam.');
-    } catch (e) {
-      setError(message(e));
-    }
-  };
-
-  return (
-    <div className="authPage">
-      <div className="authCard">
-        <div className="brandMark">
-          <img src="/brand-logo.png" alt="Meu Discord" />
-        </div>
-        <h1>Boas-vindas de volta!</h1>
-        <p>Estamos muito felizes em te ver novamente.</p>
-        <form
-          onSubmit={e => {
-            e.preventDefault();
-            void run(() => (create ? onSignup(email, password) : onLogin(email, password)));
-          }}
-        >
-          <label>
-            E-MAIL
-            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} />
-          </label>
-          {!create && (
-            <button
-              className="textButton forgotPassword"
-              type="button"
-              onClick={() => void reset()}
-            >
-              Esqueci minha senha
-            </button>
-          )}
-          <label>
-            SENHA
-            <input
-              required
-              minLength={6}
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-            />
-          </label>
-          {error && <div className="formError">{error}</div>}
-          <button className="primary full">{create ? 'Criar conta' : 'Entrar'}</button>
-        </form>
-        <button className="secondary full" onClick={() => void run(onGoogle)}>
-          Continuar com Google
-        </button>
-        <small>
-          {create ? 'Já tem uma conta?' : 'Precisa de uma conta?'}{' '}
-          <a
-            onClick={() => {
-              setCreate(!create);
-              setError('');
-            }}
-          >
-            {create ? 'Entrar' : 'Cadastre-se'}
-          </a>
-        </small>
-      </div>
-    </div>
-  );
-}
-
-function Onboard({
-  save,
-  error,
-  setError,
-}: {
-  save: (u: string, d: string) => Promise<void>;
-  error: string;
-  setError: (s: string) => void;
-}) {
-  const [username, setUsername] = useState('');
-  const [display, setDisplay] = useState('');
-
-  return (
-    <div className="authPage">
-      <form
-        className="authCard"
-        onSubmit={async e => {
-          e.preventDefault();
-          try {
-            await save(username, display);
-          } catch (err) {
-            setError(message(err));
-          }
-        }}
-      >
-        <div className="brandMark">
-          <img src="/brand-logo.png" alt="Meu Discord" />
-        </div>
-        <h1>Escolha seu nome</h1>
-        <p>Seu username será único e fácil de encontrar.</p>
-        <label>
-          USERNAME
-          <input
-            required
-            minLength={3}
-            maxLength={24}
-            value={username}
-            onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
-            placeholder="joao_faria"
-          />
-        </label>
-        <label>
-          NOME DE EXIBIÇÃO
-          <input
-            value={display}
-            onChange={e => setDisplay(e.target.value)}
-            placeholder="Como as pessoas verão você"
-          />
-        </label>
-        {error && <div className="formError">{error}</div>}
-        <button className="primary full">Continuar</button>
-      </form>
-    </div>
-  );
 }
 
 function CreateServerDialog({

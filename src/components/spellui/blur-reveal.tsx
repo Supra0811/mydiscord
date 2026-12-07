@@ -9,6 +9,7 @@ export interface BlurRevealProps {
   delay?: number;
   duration?: number;
   as?: Tag;
+  id?: string;
 }
 
 const containerVariants = {
@@ -29,16 +30,16 @@ const itemVariants = {
   },
 };
 
-export function BlurReveal({ children, className, delay = 0, duration = 0.3, as = 'p' }: BlurRevealProps) {
+export function BlurReveal({ children, className, delay = 0, duration = 0.3, as = 'p', id }: BlurRevealProps) {
   const reduced = useReducedMotion();
   const Tag = as;
 
   if (reduced) {
-    return <Tag className={cn(className)}>{children}</Tag>;
+    return <Tag className={cn(className)} id={id}>{children}</Tag>;
   }
 
   return (
-    <Tag className={cn(className)}>
+    <Tag className={cn(className)} id={id}>
       <span className="sr-only">{children}</span>
       <motion.span
         aria-hidden="true"

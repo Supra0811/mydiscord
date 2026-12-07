@@ -29,18 +29,17 @@ void main() {
   vec2 b = vec2(0.42 + cos(t * 0.6) * wobble, -0.12 + sin(t * 0.9) * wobble);
   vec2 c = vec2(0.04 + sin(t * 0.5) * wobble, -0.44 + cos(t * 0.8) * wobble);
 
-  float d1 = exp(-dot(p - a, p - a) * 3.2);
-  float d2 = exp(-dot(p - b, p - b) * 4.1);
-  float d3 = exp(-dot(p - c, p - c) * 3.0);
+  float d1 = exp(-dot(p - a, p - a) * 6.5);
+  float d2 = exp(-dot(p - b, p - b) * 7.5);
+  float d3 = exp(-dot(p - c, p - c) * 6.0);
 
   vec3 col = u_color1;
-  col += u_color2 * d1 * 3.4;
-  col += u_color3 * d2 * 3.0;
-  col += mix(u_color2, u_color3, 0.5) * d3 * 2.2;
+  col += u_color2 * d1 * 2.2;
+  col += u_color3 * d2 * 2.0;
+  col += mix(u_color2, u_color3, 0.5) * d3 * 1.4;
 
-  float glow = clamp(d1 + d2 + d3, 0.0, 1.0);
-  col = mix(u_color1, col, 0.35 + glow * 0.65);
-  col += vec3(0.012) * glow;
+  float vignette = smoothstep(1.05, 0.2, length(p));
+  col *= 0.35 + 0.65 * vignette;
 
   fragColor = vec4(col, 1.0);
 }`;

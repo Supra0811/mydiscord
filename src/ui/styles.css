@@ -968,15 +968,24 @@ body {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  background: #5865f2;
-  padding: 20px;
+  background: #07070b;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
 }
 .authCard {
-  width: min(480px, 100%);
-  padding: 32px;
-  background: #313338;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px #0003;
+  position: relative;
+  z-index: 1;
+  width: min(460px, 100%);
+  padding: 34px 32px 30px;
+  background: rgba(16, 16, 26, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 26px;
+  box-shadow:
+    0 30px 80px -30px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px) saturate(1.15);
 }
 .authCard h1,
 .authCard > p {
@@ -987,30 +996,8 @@ body {
   margin: 0 0 8px;
 }
 .authCard > p {
-  color: #b5bac1;
+  color: var(--muted-foreground);
   margin: 0 0 24px;
-}
-.authCard label {
-  display: block;
-  color: #b5bac1;
-  font-size: 12px;
-  font-weight: 700;
-  margin: 14px 0;
-}
-.authCard input {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  padding: 11px 12px;
-  background: #1e1f22;
-  border: 1px solid #1e1f22;
-  border-radius: 4px;
-  color: #dbdee1;
-  font: inherit;
-  outline: none;
-}
-.authCard input:focus {
-  border-color: #00a8fc;
 }
 .full {
   width: 100%;
@@ -1024,15 +1011,6 @@ body {
   border-radius: 4px;
   cursor: pointer;
 }
-.authCard small {
-  display: block;
-  color: #949ba4;
-  margin-top: 18px;
-}
-.authCard a {
-  color: #00a8fc;
-  cursor: pointer;
-}
 .formError,
 .chatError,
 .voiceError {
@@ -1044,7 +1022,9 @@ body {
   height: 100dvh;
   display: grid;
   place-items: center;
-  background: #313338;
+  position: relative;
+  overflow: hidden;
+  background: #07070b;
 }
 
 /* Modais e Toasts */
@@ -2330,9 +2310,9 @@ body {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(42% 52% at 22% 28%, rgba(139, 92, 246, 0.55), transparent 72%),
-    radial-gradient(38% 46% at 78% 34%, rgba(34, 211, 238, 0.38), transparent 72%),
-    radial-gradient(46% 50% at 48% 88%, rgba(232, 121, 249, 0.3), transparent 72%),
+    radial-gradient(42% 52% at 22% 28%, rgba(139, 92, 246, 0.32), transparent 70%),
+    radial-gradient(38% 46% at 78% 34%, rgba(34, 211, 238, 0.2), transparent 70%),
+    radial-gradient(46% 50% at 48% 88%, rgba(232, 121, 249, 0.16), transparent 70%),
     #07070b;
   animation: auroraDrift 26s ease-in-out infinite alternate;
 }
@@ -2345,5 +2325,138 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animatedGradientFallback {
     animation: none;
+  }
+}
+
+/* Aurora Glass — autenticação */
+.authGradient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.authAurora {
+  z-index: 0;
+  opacity: 0.45;
+}
+
+.authBrand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.authWordmark {
+  font-size: 26px;
+}
+
+.authTagline {
+  display: block;
+  margin: 6px 0 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.authTitle {
+  margin: 0 0 8px;
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: clamp(26px, 4vw, 32px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.authSubtitle {
+  margin: 0 0 22px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.authForm .forgotPassword {
+  align-self: flex-end;
+  margin-top: -6px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.authForm .forgotPassword:hover {
+  color: var(--accent-user);
+}
+
+.authSubmit {
+  margin-top: 4px;
+}
+
+.authGoogle {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.authHint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.authSwitch {
+  margin-top: 18px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.authSwitch button {
+  border: 0;
+  background: none;
+  color: var(--accent-user);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.authSwitch button:hover {
+  text-decoration: underline;
+}
+
+.loadingCard {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.loadingTitle {
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: 20px;
+  color: var(--foreground);
+}
+
+@media (max-width: 520px) {
+  .authPage {
+    padding: 16px;
+  }
+  .authCard {
+    padding: 26px 20px 24px;
+    border-radius: 20px;
   }
 }
