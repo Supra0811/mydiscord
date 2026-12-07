@@ -1,8 +1,7 @@
 :root {
-  --accent: #5865f2;
-  font-family: 'gg sans', 'Noto Sans', system-ui, sans-serif;
-  color: #dbdee1;
-  background: #313338;
+  font-family: 'Inter Variable', 'Noto Sans', system-ui, sans-serif;
+  color: var(--foreground);
+  background: var(--background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -52,7 +51,7 @@ body {
 }
 .homeIcon {
   color: #fff;
-  background-color: var(--accent);
+  background-color: var(--accent-user);
 }
 .homeIcon img {
   width: 38px;
@@ -68,7 +67,7 @@ body {
 .serverIcon:hover,
 .serverIcon.selected {
   border-radius: 16px;
-  background-color: var(--accent);
+  background-color: var(--accent-user);
   color: #fff;
 }
 .addServer {
@@ -276,7 +275,7 @@ body {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background-color: var(--accent);
+  background-color: var(--accent-user);
   color: #fff;
   font-weight: 700;
   overflow: hidden;
@@ -413,7 +412,7 @@ body {
   height: 14px;
   padding: 0 3px;
   border-radius: 99px;
-  background: var(--accent);
+  background: var(--accent-user);
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -504,7 +503,7 @@ body {
   border-left: 3px solid #f0b232;
 }
 .message.pinnedMessage {
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--accent-user);
 }
 .message.highlightFlash {
   animation: flashMsg 1.6s ease;
@@ -620,7 +619,7 @@ body {
 }
 .reactionChip.active {
   background: rgba(88, 101, 242, 0.22);
-  border-color: var(--accent);
+  border-color: var(--accent-user);
 }
 .reactionChip small {
   font-size: 12px;
@@ -737,7 +736,7 @@ body {
   color: #fff;
 }
 .composer .sendButton {
-  color: var(--accent);
+  color: var(--accent-user);
 }
 .composer button:disabled {
   opacity: 0.4;
@@ -938,7 +937,7 @@ body {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background-color: var(--accent);
+  background-color: var(--accent-user);
   color: #fff;
   display: grid;
   place-items: center;
@@ -956,7 +955,7 @@ body {
 .primary {
   border: 0;
   border-radius: 4px;
-  background-color: var(--accent);
+  background-color: var(--accent-user);
   color: #fff;
   padding: 12px 18px;
   font-weight: 600;
@@ -1205,7 +1204,7 @@ body {
 }
 .peerVolumeControl input[type='range'] {
   width: 72px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-user);
   cursor: pointer;
 }
 .videoName {
@@ -1251,7 +1250,7 @@ body {
   color: #fff;
 }
 .mediaButton.sharing {
-  background-color: var(--accent);
+  background-color: var(--accent-user);
   color: #fff;
 }
 .mediaButton.disconnect {
@@ -2071,3 +2070,72 @@ body {
 .voiceRoom.pipMode .videoTile:nth-child(n + 2) {
   display: none;
 }
+
+/* Fundo ambiente Aurora Glass */
+.auroraBackground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(48% 58% at 12% 16%, rgba(139, 92, 246, 0.24), transparent 72%),
+    radial-gradient(42% 48% at 88% 22%, rgba(34, 211, 238, 0.16), transparent 72%),
+    radial-gradient(58% 62% at 52% 104%, rgba(232, 121, 249, 0.13), transparent 72%);
+  animation: auroraDrift 30s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.auroraBackground::before,
+.auroraBackground::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.5;
+}
+
+.auroraBackground::before {
+  width: 46vw;
+  height: 46vw;
+  left: -14vw;
+  top: -18vw;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.5), transparent 68%);
+  animation: auroraOrb 24s ease-in-out infinite alternate;
+}
+
+.auroraBackground::after {
+  width: 40vw;
+  height: 40vw;
+  right: -12vw;
+  bottom: -16vw;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.4), transparent 68%);
+  animation: auroraOrb 32s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes auroraDrift {
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(1.5%, 1.5%, 0) scale(1.06);
+  }
+}
+
+@keyframes auroraOrb {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(6vw, 4vw, 0) scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auroraBackground,
+  .auroraBackground::before,
+  .auroraBackground::after {
+    animation: none;
+  }
+}
+
