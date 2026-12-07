@@ -1,6 +1,6 @@
-# Meu Discord
+# Lume
 
-A cross-platform, real-time communication platform inspired by Discord, built with **React 18**, **TypeScript**, **Vite**, **Firebase**, and **Cloudflare Workers**. The application supports **Web**, **Desktop (Electron)**, and **Android (Capacitor)**, offering real-time text chat, communities with text and voice channels, direct messages (DMs), peer-to-peer WebRTC audio/video calls with screen sharing, and media attachments.
+A cross-platform, real-time communication platform built with **React 18**, **TypeScript**, **Vite**, **Firebase**, and **Cloudflare Workers** — with an Aurora Glass interface inspired by Spell UI. The application supports **Web**, **Desktop (Electron)**, and **Android (Capacitor)**, offering real-time text chat, communities with text and voice channels, direct messages (DMs), peer-to-peer WebRTC audio/video calls with screen sharing, and media attachments.
 
 ## Key Features
 

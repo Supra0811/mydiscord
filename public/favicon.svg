@@ -1,0 +1,11 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="lume-favicon" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#07070b"/>
+  <rect x="3" y="3" width="58" height="58" rx="13" stroke="url(#lume-favicon)" stroke-opacity="0.45" stroke-width="1.5"/>
+  <path d="M32 12C33.7 22.5 41.5 30.3 52 32C41.5 33.7 33.7 41.5 32 52C30.3 41.5 22.5 33.7 12 32C22.5 30.3 30.3 22.5 32 12Z" fill="url(#lume-favicon)"/>
+</svg>
