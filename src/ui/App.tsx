@@ -53,8 +53,11 @@ import { message } from '../lib/errors';
 import { Login } from './auth/Login';
 import { Onboard } from './auth/Onboard';
 import { AuroraBackground } from '../components/brand/AuroraBackground';
+import { BrandMark } from '../components/brand/Logo';
+import { Badge } from '../components/spellui/badge';
 import { ShimmerText } from '../components/spellui/shimmer-text';
 import { Spinner } from '../components/spellui/spinner';
+import { BRAND } from '../lib/brand';
 import { setAndroidCallActive, useAndroidPip } from '../lib/androidBridge';
 import {
   getEffectiveStatus,
@@ -887,7 +890,9 @@ function Workspace() {
   const showFullVoiceRoom = Boolean(activeCall && !activeCall.minimized);
 
   return (
-    <main className="shell">
+    <div className="appFrame">
+      <AuroraBackground />
+      <main className="shell">
       {mobileMenuOpen && (
         <button
           className="mobileBackdrop"
@@ -896,9 +901,14 @@ function Workspace() {
         />
       )}
 
-      <aside className="serverRail">
-        <button className="homeIcon" title="Mensagens diretas" onClick={chooseHome}>
-          <img src="/brand-logo.png" alt="Meu Discord" />
+      <aside className="serverRail appSurface">
+        <button
+          className="homeIcon"
+          title="Mensagens diretas"
+          aria-label="Mensagens diretas"
+          onClick={chooseHome}
+        >
+          <BrandMark size={36} />
         </button>
         <div className="railDivider" />
         {servers.map(item => (
@@ -924,7 +934,7 @@ function Workspace() {
         </button>
       </aside>
 
-      <aside className={`channelSide ${mobileMenuOpen ? 'mobileVisible' : ''}`}>
+      <aside className={`channelSide appSurface ${mobileMenuOpen ? 'mobileVisible' : ''}`}>
         {!server && <header className="serverHeader">Mensagens diretas</header>}
 
         {server ? (
@@ -1162,7 +1172,7 @@ function Workspace() {
         </footer>
       </aside>
 
-      <section className="mainPanel">
+      <section className="mainPanel appSurface">
         <button
           className="mobileNavToggle"
           aria-label="Abrir navegação"
@@ -1192,9 +1202,9 @@ function Workspace() {
         ) : (
           <div className="emptyState">
             <div className="emptyLogo">
-              <img src="/brand-logo.png" alt="Meu Discord" />
+              <BrandMark size={64} />
             </div>
-            <h2>Boas-vindas ao Meu Discord</h2>
+            <h2>Boas-vindas ao {BRAND.name}</h2>
             <p>Selecione um canal ou crie um servidor para começar.</p>
             <button className="primary" onClick={() => setShowCreate(true)}>
               Criar servidor
@@ -1220,8 +1230,10 @@ function Workspace() {
           const offlineList = withStatus.filter(item => item.status === 'offline');
 
           return (
-            <aside className="members">
-              <div className="muted sectionTitle">ONLINE — {onlineList.length}</div>
+            <aside className="members appSurface">
+              <div className="muted sectionTitle membersTitle">
+                ONLINE <Badge variant="success" size="sm">{onlineList.length}</Badge>
+              </div>
               {onlineList.map(({ member, status }) => (
                 <div className="member" key={member.uid}>
                   <Avatar name={member.displayName} src={member.photoURL} status={status} />
@@ -1231,7 +1243,9 @@ function Workspace() {
 
               {offlineList.length > 0 && (
                 <>
-                  <div className="muted sectionTitle">OFFLINE — {offlineList.length}</div>
+                  <div className="muted sectionTitle membersTitle">
+                    OFFLINE <Badge size="sm">{offlineList.length}</Badge>
+                  </div>
                   {offlineList.map(({ member }) => (
                     <div className="member offlineMember" key={member.uid}>
                       <Avatar name={member.displayName} src={member.photoURL} status="offline" />
@@ -1350,7 +1364,8 @@ function Workspace() {
           <X size={14} />
         </button>
       )}
-    </main>
+      </main>
+    </div>
   );
 }
 

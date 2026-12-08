@@ -1882,6 +1882,436 @@ body {
   display: none;
 }
 
+/* Aurora Glass — app frame, rail, sidebar and members */
+.appFrame {
+  position: relative;
+  height: 100dvh;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.appFrame .auroraBackground {
+  opacity: 0.72;
+}
+
+.shell {
+  z-index: 1;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: rgba(8, 8, 14, 0.62);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.02),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(26px) saturate(125%);
+  -webkit-backdrop-filter: blur(26px) saturate(125%);
+}
+
+.appSurface {
+  background: transparent;
+}
+
+.serverRail {
+  width: 76px;
+  gap: 10px;
+  padding: 14px 0;
+  border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(24, 20, 44, 0.6), rgba(9, 9, 16, 0.42));
+  scrollbar-width: none;
+}
+
+.serverRail.appSurface::-webkit-scrollbar {
+  display: none;
+}
+
+.serverIcon,
+.homeIcon,
+.addServer {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  color: var(--foreground);
+  transition:
+    transform 0.18s ease,
+    border-radius 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.serverIcon:hover,
+.homeIcon:hover,
+.addServer:hover {
+  border-radius: 14px;
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.homeIcon {
+  position: relative;
+  background: rgba(255, 255, 255, 0.055);
+  border-color: color-mix(in oklab, var(--accent-user), transparent 58%);
+  box-shadow:
+    0 10px 26px rgba(139, 92, 246, 0.22),
+    inset 0 0 20px rgba(139, 92, 246, 0.14);
+}
+
+.homeIcon svg {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 0 7px rgba(34, 211, 238, 0.35));
+}
+
+.serverIcon {
+  position: relative;
+}
+
+.serverIcon.selected {
+  border-radius: 14px;
+  border-color: color-mix(in oklab, var(--accent-user), white 22%);
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--accent-user), white 10%),
+    color-mix(in oklab, var(--accent-user), black 18%)
+  );
+  box-shadow: 0 10px 26px color-mix(in oklab, var(--accent-user), transparent 68%);
+}
+
+.serverIcon.selected::before {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  width: 4px;
+  height: 22px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent-user);
+  box-shadow: 0 0 12px var(--accent-user);
+  transform: translateY(-50%);
+}
+
+.addServer {
+  color: #34d399;
+}
+
+.railDivider {
+  width: 34px;
+  height: 1px;
+  background: var(--line);
+}
+
+.channelSide {
+  width: 264px;
+  border-right: 1px solid var(--line);
+  background: rgba(14, 14, 24, 0.52);
+}
+
+.serverHeader,
+.serverHeaderButton {
+  height: 56px;
+  padding: 0 16px;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.serverHeaderButton {
+  transition: background 0.18s ease;
+}
+
+.serverHeaderButton:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.serverHeaderButton span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.serverHeaderButton svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.channelList {
+  padding: 18px 10px;
+}
+
+.sectionTitle {
+  margin: 18px 10px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--muted-foreground);
+}
+
+.membersTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.channel {
+  position: relative;
+  height: 38px;
+  gap: 9px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.channel svg {
+  flex: none;
+  opacity: 0.75;
+}
+
+.channel:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--foreground);
+}
+
+.channel.active {
+  color: var(--foreground);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--accent-user), transparent 82%),
+    rgba(255, 255, 255, 0.035)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-user), transparent 82%);
+}
+
+.channel.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent-user);
+  box-shadow: 0 0 10px var(--accent-user);
+}
+
+.channel.active svg {
+  opacity: 1;
+  color: var(--accent-user);
+}
+
+.addChannel {
+  margin: 0 10px;
+  padding: 10px;
+  border-radius: 10px;
+  color: var(--muted-foreground);
+}
+
+.addChannel:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--foreground);
+}
+
+.selfPanel {
+  height: 62px;
+  padding: 8px 10px;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 8, 14, 0.5);
+}
+
+.selfPanel .iconButton {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.selfPanel .iconButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.selfText b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.selfText small {
+  color: var(--muted-foreground);
+}
+
+.statusMenu {
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(16, 16, 28, 0.94);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.statusMenuItem {
+  border-radius: 9px;
+  color: var(--foreground);
+}
+
+.statusMenuItem:hover,
+.statusMenuItem.active {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--foreground);
+}
+
+.mainPanel {
+  background: rgba(8, 8, 14, 0.34);
+}
+
+.members {
+  width: 252px;
+  padding: 14px 10px;
+  border-left: 1px solid var(--line);
+  background: rgba(12, 12, 20, 0.4);
+}
+
+.member {
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.member:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--line);
+  transform: translateX(-1px);
+}
+
+.member span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.member .avatar {
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 16px rgba(0, 0, 0, 0.32);
+}
+
+.online:after {
+  background: #34d399;
+  border-color: rgba(12, 12, 20, 0.9);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+}
+
+.emptyLogo {
+  width: auto;
+  height: auto;
+  margin-bottom: 20px;
+  background: transparent;
+  border-radius: 0;
+}
+
+.emptyState h2 {
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  letter-spacing: -0.01em;
+}
+
+.emptyState p {
+  color: var(--muted-foreground);
+}
+
+.emptyState .primary {
+  margin-top: 8px;
+  border-radius: 999px;
+  padding: 12px 22px;
+  background: var(--brand-gradient);
+  box-shadow: 0 12px 30px rgba(139, 92, 246, 0.28);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
+}
+
+.emptyState .primary:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 36px rgba(139, 92, 246, 0.34);
+}
+
+.toast {
+  right: 24px;
+  bottom: 24px;
+  padding: 13px 16px;
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  border-radius: 14px;
+  background: rgba(58, 16, 28, 0.82);
+  color: #ffe4e6;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.incomingCallToast {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.92), rgba(139, 92, 246, 0.92));
+  box-shadow: 0 20px 50px rgba(34, 211, 238, 0.24);
+}
+
+.liveMessageNotice {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.94), rgba(34, 211, 238, 0.84));
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.liveMessageNotice.mentionToast {
+  background: linear-gradient(135deg, #f59e0b, #e879f9);
+}
+
+.unreadDot {
+  background: var(--accent-user);
+  box-shadow:
+    0 0 0 2px rgba(10, 10, 18, 0.75),
+    0 0 10px var(--accent-user);
+}
+
+.channel.active .unreadDot {
+  box-shadow:
+    0 0 0 2px rgba(20, 20, 32, 0.9),
+    0 0 10px var(--accent-user);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .serverIcon,
+  .homeIcon,
+  .addServer,
+  .channel,
+  .member,
+  .serverHeaderButton,
+  .emptyState .primary {
+    transition: none;
+  }
+}
+
 @media (max-width: 900px) {
   .members,
   .headerTopic,
@@ -2458,5 +2888,66 @@ body {
   .authCard {
     padding: 26px 20px 24px;
     border-radius: 20px;
+  }
+}
+
+/* Aurora Glass — mobile shell fit */
+@media (max-width: 700px) {
+  .appFrame {
+    padding: 0;
+  }
+  .shell {
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .serverRail {
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    background: rgba(10, 10, 16, 0.84);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .serverIcon,
+  .homeIcon,
+  .addServer {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+  .serverIcon.selected::before {
+    display: none;
+  }
+  .channelSide {
+    border-right: 1px solid var(--line);
+    border-radius: 0 20px 20px 0;
+    box-shadow: 18px 0 46px rgba(0, 0, 0, 0.45);
+  }
+  .mainPanel {
+    background: rgba(8, 8, 14, 0.55);
+  }
+  .mobileNavToggle {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(14, 14, 24, 0.78);
+    color: var(--foreground);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mobileBackdrop {
+    background: rgba(3, 3, 8, 0.62);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .toast,
+  .liveMessageNotice {
+    right: 12px;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .channelMessageNotice {
+    bottom: calc(155px + env(safe-area-inset-bottom));
   }
 }
