@@ -2312,6 +2312,433 @@ body {
   }
 }
 
+/* Aurora Glass — chat e DMs */
+.chatHeader {
+  height: 64px;
+  padding: 0 20px;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(10, 10, 18, 0.36);
+  box-shadow: none;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.chatHeader > svg {
+  color: var(--accent-user);
+}
+
+.chatHeader b {
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.headerDivider {
+  background: var(--line);
+}
+
+.headerTopic {
+  color: var(--muted-foreground);
+}
+
+.headerTools {
+  gap: 6px;
+}
+
+.iconButton {
+  color: var(--muted-foreground);
+  border-radius: 10px;
+  padding: 7px;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.iconButton:hover,
+.iconButton.active {
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chatSearchBox {
+  width: 220px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(8, 8, 14, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.chatSearchBox:focus-within {
+  border-color: color-mix(in oklab, var(--accent-user), transparent 45%);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-user), transparent 80%);
+}
+
+.chatSearchBox input {
+  color: var(--foreground);
+}
+
+.searchKbdHint {
+  flex: none;
+  opacity: 0.7;
+}
+
+.pinCount {
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.pinnedDrawer {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(12, 12, 20, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.pinnedCard {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.pinnedCard p {
+  color: var(--foreground);
+}
+
+.pinnedCardMeta small {
+  color: var(--muted-foreground);
+}
+
+.searchFilterBanner {
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--accent-user), transparent 88%);
+  color: var(--foreground);
+}
+
+.messages {
+  padding: 26px 22px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.message {
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  transition: background 0.18s ease;
+}
+
+.message:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.message.mentionedMessage {
+  border-left: 3px solid #fbbf24;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.13), rgba(251, 191, 36, 0.02));
+}
+
+.message.pinnedMessage {
+  border-left: 3px solid var(--accent-user);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--accent-user), transparent 88%),
+    transparent
+  );
+}
+
+.messageBody {
+  max-width: min(860px, 100%);
+}
+
+.messageMeta {
+  gap: 9px;
+}
+
+.messageMeta time {
+  color: var(--muted-foreground);
+}
+
+.messageAuthor {
+  color: color-mix(in oklab, var(--accent-user), white 24%);
+  font-weight: 600;
+}
+
+.messageAuthor:hover {
+  color: #fff;
+  text-decoration: none;
+}
+
+.message p {
+  color: #dfe3f2;
+  line-height: 1.55;
+}
+
+.mentionBadge {
+  border: 1px solid color-mix(in oklab, var(--accent-user), transparent 62%);
+  background: color-mix(in oklab, var(--accent-user), transparent 74%);
+  color: #eeeaff;
+}
+
+.mentionBadge.selfMention {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+}
+
+.messageActions {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(14, 14, 24, 0.94);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.msgActionBtn {
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+
+.msgActionBtn:hover,
+.msgActionBtn.active {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--foreground);
+}
+
+.messageReactions {
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.reactionChip {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--foreground);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.reactionChip:hover {
+  border-color: color-mix(in oklab, var(--accent-user), transparent 45%);
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-1px);
+}
+
+.reactionChip.active {
+  border-color: color-mix(in oklab, var(--accent-user), transparent 50%);
+  background: color-mix(in oklab, var(--accent-user), transparent 78%);
+}
+
+.pinnedTag {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in oklab, var(--accent-user), transparent 68%);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent-user), transparent 86%);
+  color: #ded7ff;
+}
+
+.typingIndicator {
+  padding: 4px 24px 8px;
+  color: var(--muted-foreground);
+}
+
+.typingDots i {
+  background: var(--accent-user);
+}
+
+.chatError {
+  margin: 0 20px 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(251, 113, 133, 0.28);
+  border-radius: 10px;
+  background: rgba(251, 113, 133, 0.12);
+  color: #fecdd3;
+}
+
+.selectedFiles {
+  padding: 0 20px 10px;
+}
+
+.fileChip {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--foreground);
+}
+
+.fileChip button {
+  color: var(--muted-foreground);
+}
+
+.composerWrapper {
+  position: relative;
+}
+
+.composerHint {
+  position: absolute;
+  right: 24px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.composer {
+  min-height: 54px;
+  margin: 0 20px 26px;
+  padding: 0 12px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(14, 14, 24, 0.72);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.composer:focus-within {
+  border-color: color-mix(in oklab, var(--accent-user), transparent 45%);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--accent-user), transparent 80%),
+    0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+.composer input {
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.composer input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.composer button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.composer button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--foreground);
+}
+
+.composer .sendButton {
+  color: var(--accent-user-foreground);
+  background: var(--brand-gradient);
+  box-shadow: 0 8px 18px rgba(139, 92, 246, 0.3);
+}
+
+.composer .sendButton:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.composer .sendButton:disabled {
+  color: var(--muted-foreground);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+
+.mentionSuggestions {
+  left: 20px;
+  right: 20px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(14, 14, 24, 0.96);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.mentionOption {
+  border-radius: 9px;
+  color: var(--foreground);
+}
+
+.mentionOption:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.mentionOption small {
+  color: var(--muted-foreground);
+}
+
+.textButton {
+  color: color-mix(in oklab, var(--accent-user), white 25%);
+}
+
+.textButton:hover {
+  color: #fff;
+}
+
+.dmWelcome {
+  margin: 28px 0;
+  color: var(--muted-foreground);
+}
+
+.dmWelcome .dmAvatar {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+
+.dmWelcome h2 {
+  margin: 14px 0 4px;
+  color: var(--foreground);
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
+}
+
+.incomingCallBanner {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--accent-user), transparent 86%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton,
+  .message,
+  .reactionChip,
+  .composer {
+    transition: none;
+  }
+}
+
 @media (max-width: 900px) {
   .members,
   .headerTopic,

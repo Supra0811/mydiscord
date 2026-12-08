@@ -23,9 +23,14 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { Hash, Paperclip, Pin, Search, Send, Users, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { User } from 'firebase/auth';
 import type { Channel, ChatMessage, MessageAttachment, Profile } from '../lib/models';
 import { db } from '../lib/firebase';
+import { fadeUp } from '../lib/motion';
+import { Badge } from '../components/spellui/badge';
+import { Kbd } from '../components/spellui/kbd';
+import { Spinner } from '../components/spellui/spinner';
 import {
   MAX_MESSAGE_FILES,
   removeUploadedFiles,
@@ -100,6 +105,7 @@ export function Chat({
   const [searchQuery, setSearchQuery] = useState('');
   const [showPinned, setShowPinned] = useState(false);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const end = useRef<HTMLDivElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
@@ -115,6 +121,24 @@ export function Chat({
     setMentionQuery(null);
     lastTypingSentRef.current = 0;
   }, [channel.serverId, channel.id]);
+
+  // Atalhos de busca: "/" abre, "Esc" fecha.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+      if (event.key === '/' && !searchOpen && !typing) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === 'Escape' && searchOpen) {
+        setSearchQuery('');
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen]);
 
   // Subscreve as 200 mensagens mais recentes (desc + reverse) e marca leitura
   useEffect(() => {
@@ -517,6 +541,7 @@ export function Chat({
               >
                 <X size={14} />
               </button>
+              <Kbd keys={['esc']} className="searchKbdHint" />
             </div>
           ) : (
             <button
@@ -538,7 +563,11 @@ export function Chat({
             onClick={() => setShowPinned(v => !v)}
           >
             <Pin size={18} />
-            {pinnedMessages.length > 0 && <span className="pinCount">{pinnedMessages.length}</span>}
+            {pinnedMessages.length > 0 && (
+              <Badge variant="info" size="sm" className="pinCount">
+                {pinnedMessages.length}
+              </Badge>
+            )}
           </button>
 
           <button
@@ -623,11 +652,14 @@ export function Chat({
           );
 
           return (
-            <article
+            <motion.article
               key={m.id}
               ref={el => {
                 messageRefs.current[m.id] = el;
               }}
+              initial="hidden"
+              animate="visible"
+              variants={fadeUp(Boolean(reducedMotion))}
               className={`message ${isMentioned ? 'mentionedMessage' : ''} ${
                 m.pinned ? 'pinnedMessage' : ''
               }`}
@@ -691,7 +723,7 @@ export function Chat({
                   <Pin size={15} />
                 </button>
               </div>
-            </article>
+            </motion.article>
           );
         })}
         <div ref={end} />
@@ -733,6 +765,9 @@ export function Chat({
       )}
 
       <div className="composerWrapper">
+        <div className="composerHint" aria-hidden="true">
+          <Kbd keys={['enter']} /> enviar
+        </div>
         {mentionCandidates.length > 0 && (
           <div className="mentionSuggestions" role="listbox" aria-label="Mencionar membro">
             {mentionCandidates.map(member => (
@@ -786,7 +821,7 @@ export function Chat({
             title={sending ? 'Enviando…' : 'Enviar'}
             disabled={sending || (!text.trim() && !files.length)}
           >
-            <Send />
+            {sending ? <Spinner size={16} label="Enviando mensagem" /> : <Send />}
           </button>
         </form>
       </div>

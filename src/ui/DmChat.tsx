@@ -23,9 +23,15 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { MessageCircle, Paperclip, Phone, Pin, Search, Send, Video, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { User } from 'firebase/auth';
 import type { ChatMessage, MessageAttachment, Profile } from '../lib/models';
 import { db } from '../lib/firebase';
+import { fadeUp } from '../lib/motion';
+import { Badge } from '../components/spellui/badge';
+import { BlurReveal } from '../components/spellui/blur-reveal';
+import { Kbd } from '../components/spellui/kbd';
+import { Spinner } from '../components/spellui/spinner';
 import {
   MAX_MESSAGE_FILES,
   removeUploadedFiles,
@@ -107,6 +113,7 @@ export function DmChat({
   const [searchQuery, setSearchQuery] = useState('');
   const [showPinned, setShowPinned] = useState(false);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const end = useRef<HTMLDivElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
@@ -128,6 +135,24 @@ export function DmChat({
     setMentionQuery(null);
     lastTypingSentRef.current = 0;
   }, [conversation.id]);
+
+  // Atalhos de busca: "/" abre, "Esc" fecha.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+      if (event.key === '/' && !searchOpen && !typing) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === 'Escape' && searchOpen) {
+        setSearchQuery('');
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen]);
 
   // Subscreve as 200 mensagens mais recentes
   useEffect(() => {
@@ -590,6 +615,7 @@ export function DmChat({
                 >
                   <X size={14} />
                 </button>
+                <Kbd keys={['esc']} className="searchKbdHint" />
               </div>
             ) : (
               <button
@@ -612,7 +638,9 @@ export function DmChat({
             >
               <Pin size={18} />
               {pinnedMessages.length > 0 && (
-                <span className="pinCount">{pinnedMessages.length}</span>
+                <Badge variant="info" size="sm" className="pinCount">
+                  {pinnedMessages.length}
+                </Badge>
               )}
             </button>
 
@@ -731,7 +759,9 @@ export function DmChat({
           {displayedMessages.length === 0 && !searchQuery.trim() && (
             <div className="dmWelcome">
               <Avatar name={otherName} src={otherPhotoURL} className="dmAvatar" />
-              <h2>{otherName}</h2>
+              <BlurReveal as="h2" className="dmWelcomeTitle">
+                {otherName}
+              </BlurReveal>
               <p>Esta é a sua conversa direta com @{otherUsername || otherName}.</p>
             </div>
           )}
@@ -748,11 +778,14 @@ export function DmChat({
             );
 
             return (
-              <article
+              <motion.article
                 key={m.id}
                 ref={el => {
                   messageRefs.current[m.id] = el;
                 }}
+                initial="hidden"
+                animate="visible"
+                variants={fadeUp(Boolean(reducedMotion))}
                 className={`message ${isMentioned ? 'mentionedMessage' : ''} ${
                   m.pinned ? 'pinnedMessage' : ''
                 }`}
@@ -823,7 +856,7 @@ export function DmChat({
                     <Pin size={15} />
                   </button>
                 </div>
-              </article>
+              </motion.article>
             );
           })}
           <div ref={end} />
@@ -865,6 +898,9 @@ export function DmChat({
         )}
 
         <div className="composerWrapper">
+          <div className="composerHint" aria-hidden="true">
+            <Kbd keys={['enter']} /> enviar
+          </div>
           {mentionCandidates.length > 0 && (
             <div className="mentionSuggestions" role="listbox" aria-label="Mencionar utilizador">
               {mentionCandidates.map(member => (
@@ -918,7 +954,7 @@ export function DmChat({
               title={sending ? 'Enviando…' : 'Enviar'}
               disabled={sending || (!text.trim() && !files.length)}
             >
-              <Send />
+              {sending ? <Spinner size={16} label="Enviando mensagem" /> : <Send />}
             </button>
           </form>
         </div>
