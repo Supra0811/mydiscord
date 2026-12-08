@@ -2946,6 +2946,40 @@ body {
   color: #dfe3f2;
 }
 
+.accentChoices {
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.accentChoice {
+  width: 36px;
+  height: 36px;
+  border: 3px solid transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 18px rgba(0, 0, 0, 0.32);
+  transition:
+    transform 0.16s ease,
+    outline-color 0.16s ease;
+}
+
+.accentChoice:hover {
+  transform: translateY(-2px);
+}
+
+.accentChoice:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.accentChoice.chosen {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 3px rgba(10, 10, 18, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
 .emptyState h2 {
   margin: 0 0 10px;
 }

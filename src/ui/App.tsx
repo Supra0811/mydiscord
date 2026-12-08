@@ -53,6 +53,7 @@ import { isCallStale } from '../lib/callState';
 import { message } from '../lib/errors';
 import { Login } from './auth/Login';
 import { Onboard } from './auth/Onboard';
+import { AccentPicker } from './AccentPicker';
 import { AuroraBackground } from '../components/brand/AuroraBackground';
 import { BrandMark } from '../components/brand/Logo';
 import { Badge } from '../components/spellui/badge';
@@ -62,6 +63,7 @@ import { RichButton } from '../components/spellui/rich-button';
 import { ShimmerText } from '../components/spellui/shimmer-text';
 import { BRAND } from '../lib/brand';
 import { modalIn } from '../lib/motion';
+import { applyAccent, migrateAccent } from '../lib/theme';
 import { setAndroidCallActive, useAndroidPip } from '../lib/androidBridge';
 import {
   getEffectiveStatus,
@@ -177,8 +179,9 @@ function Workspace() {
   activeChannelKeyRef.current = server && channel ? `${server.id}/${channel.id}` : '';
 
   useEffect(() => {
-    const accent = localStorage.getItem('chat-accent') || '#5865f2';
-    document.documentElement.style.setProperty('--accent', accent);
+    const preset = migrateAccent(localStorage.getItem('chat-accent'));
+    applyAccent(preset);
+    localStorage.setItem('chat-accent', preset.hex);
   }, []);
 
   // Revalida estados online/offline periodicamente
@@ -871,8 +874,9 @@ function Workspace() {
 
   const saveSettings = async (displayName: string, accent: string) => {
     await updateDoc(doc(db, 'users', user.uid), { displayName: displayName.trim() });
-    localStorage.setItem('chat-accent', accent);
-    document.documentElement.style.setProperty('--accent', accent);
+    const preset = migrateAccent(accent);
+    localStorage.setItem('chat-accent', preset.hex);
+    applyAccent(preset);
   };
 
   const uploadAvatar = async (file: File) => {
@@ -1453,13 +1457,11 @@ function SettingsDialog({
   onLogout: () => Promise<void>;
 }) {
   const [name, setName] = useState(displayName);
-  const [accent, setAccent] = useState(localStorage.getItem('chat-accent') || '#5865f2');
+  const [accent, setAccent] = useState(migrateAccent(localStorage.getItem('chat-accent')).hex);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const reducedMotion = useReducedMotion();
-
-  const accents = ['#5865f2', '#23a559', '#eb459e', '#f0a020'];
 
   return (
     <div className="modalBackdrop" onClick={onClose}>
@@ -1509,18 +1511,7 @@ function SettingsDialog({
         </div>
         <div className="modalLabel">
           COR DE DESTAQUE
-          <div className="accentChoices">
-            {accents.map(color => (
-              <button
-                key={color}
-                type="button"
-                aria-label={`Selecionar cor ${color}`}
-                className={`accentChoice ${accent === color ? 'chosen' : ''}`}
-                style={{ backgroundColor: color }}
-                onClick={() => setAccent(color)}
-              />
-            ))}
-          </div>
+          <AccentPicker value={accent} onChange={setAccent} />
         </div>
         {error && <div className="formError">{error}</div>}
         <div className="settingsActions">
