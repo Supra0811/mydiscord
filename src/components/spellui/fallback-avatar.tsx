@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 export interface FallbackAvatarProps {
   name: string;
-  size?: number;
+  size?: number | 'fill';
   className?: string;
 }
 
@@ -26,15 +26,17 @@ function hueFrom(name: string): number {
 export function FallbackAvatar({ name, size = 32, className }: FallbackAvatarProps) {
   const hue = hueFrom(name);
   const initials = initialsFrom(name);
+  const dimensions =
+    size === 'fill'
+      ? { width: '100%', height: '100%' }
+      : { width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.38)) };
 
   return (
     <span
       aria-hidden="true"
       className={cn('fallbackAvatar', className)}
       style={{
-        width: size,
-        height: size,
-        fontSize: Math.max(10, Math.round(size * 0.38)),
+        ...dimensions,
         backgroundImage: `linear-gradient(135deg, hsl(${hue} 68% 58%), hsl(${(hue + 58) % 360} 74% 42%))`,
       }}
     >

@@ -1,4 +1,5 @@
 import type { PresenceStatus } from '../lib/presence';
+import { FallbackAvatar } from '../components/spellui/fallback-avatar';
 
 const STATUS_LABELS: Record<PresenceStatus, string> = {
   online: 'Online',
@@ -18,11 +19,13 @@ export function Avatar({
   className?: string;
   status?: PresenceStatus;
 }) {
-  const initial = (name || '?').trim().charAt(0).toUpperCase();
-
   const circle = (
-    <div className={`avatar ${className}`}>
-      {src ? <img src={src} alt={name} /> : initial}
+    <div
+      className={`avatar ${className}`}
+      role={src ? undefined : 'img'}
+      aria-label={src ? undefined : name || 'Usuário'}
+    >
+      {src ? <img src={src} alt={name} /> : <FallbackAvatar name={name || '?'} size="fill" />}
     </div>
   );
 

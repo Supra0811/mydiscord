@@ -18,6 +18,7 @@ import type { User } from 'firebase/auth';
 import type { ActiveCallSession, Profile } from '../lib/models';
 import { useP2PRoom, type P2PParticipant } from '../lib/p2pRoom';
 import { Avatar } from './Avatar';
+import { BarsSpinner } from '../components/spellui/bars-spinner';
 import { useAndroidPip } from '../lib/androidBridge';
 
 type VisualTile = {
@@ -196,7 +197,13 @@ export function VoiceRoom({
           </button>
         </div>
       ) : connecting ? (
-        <div className="voiceError">A iniciar ligação P2P e a solicitar acesso ao microfone…</div>
+        <div className="voiceConnecting" role="status" aria-live="polite">
+          <BarsSpinner label="A ligar a chamada" />
+          <div>
+            <b>A ligar a chamada…</b>
+            <p>A solicitar acesso ao microfone e a estabelecer a ligação P2P.</p>
+          </div>
+        </div>
       ) : (
         <>
           <div

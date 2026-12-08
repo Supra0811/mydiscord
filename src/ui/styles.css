@@ -2739,6 +2739,565 @@ body {
   }
 }
 
+/* Aurora Glass — voz, perfil, modais, pickers e estados */
+.avatar .fallbackAvatar {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.modalBackdrop {
+  background: rgba(4, 4, 10, 0.64);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 16px;
+}
+
+.modal,
+.settingsDialog,
+.serverSettingsDialog,
+.userProfileDialog {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(14, 14, 24, 0.92);
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.modal h2,
+.settingsDialog h2,
+.serverSettingsDialog h2,
+.userProfileDialog h2,
+.modal h3,
+.serverSettingsSection h3 {
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  color: var(--foreground);
+  letter-spacing: -0.01em;
+}
+
+.modal p,
+.settingsDialog > p,
+.serverSettingsDialog > p,
+.serverSettingsSection small {
+  color: var(--muted-foreground);
+}
+
+.modalLabel {
+  color: color-mix(in oklab, var(--foreground), transparent 35%);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.modalLabel input,
+.inviteLink {
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(8, 8, 14, 0.62);
+  color: var(--foreground);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.modalLabel input:focus,
+.inviteLink:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--accent-user), transparent 45%);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-user), transparent 80%);
+}
+
+.modalClose {
+  right: 14px;
+  top: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--muted-foreground);
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.modalClose:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--foreground);
+}
+
+.serverSettingsSection {
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.serverMembers {
+  gap: 8px;
+}
+
+.serverMemberRow {
+  padding: 8px;
+  border-radius: 12px;
+  transition: background 0.18s ease;
+}
+
+.serverMemberRow:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dangerSection {
+  border-color: rgba(251, 113, 133, 0.3);
+  background: rgba(251, 113, 133, 0.06);
+}
+
+.dangerSection h3 {
+  color: #fda4af;
+}
+
+.dangerSection .dangerButton,
+.dangerButton {
+  border-radius: 12px;
+  background: rgba(251, 113, 133, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.34);
+  color: #fecdd3;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.dangerSection .dangerButton:hover:not(:disabled),
+.dangerButton:hover:not(:disabled) {
+  background: rgba(251, 113, 133, 0.22);
+  border-color: rgba(251, 113, 133, 0.5);
+}
+
+.profileBackdrop {
+  z-index: 30;
+}
+
+.userProfileDialog {
+  background: rgba(13, 13, 22, 0.94);
+}
+
+.profileTilt {
+  border-radius: inherit;
+}
+
+.profileCover {
+  height: 120px;
+  background:
+    radial-gradient(90% 140% at 12% 0%, rgba(34, 211, 238, 0.52), transparent 62%),
+    linear-gradient(135deg, #6d28d9, #8b5cf6 52%, #db2777);
+}
+
+.profileDialogAvatar {
+  top: 74px;
+  width: 88px;
+  height: 88px;
+  border-color: rgba(13, 13, 22, 0.94);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.profileDialogIdentity {
+  border-bottom: 1px solid var(--line);
+}
+
+.profileDialogIdentity h2 {
+  font-size: 22px;
+}
+
+.profileDialogMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.profileDialogUsername {
+  margin-top: 0;
+  color: var(--muted-foreground);
+}
+
+.profileDialogDetails {
+  color: #dfe3f2;
+}
+
+.profileInfoRow {
+  color: var(--foreground);
+}
+
+.profileInfoBlock > b {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.profileInfoBlock > p {
+  color: #dfe3f2;
+}
+
+.emptyState h2 {
+  margin: 0 0 10px;
+}
+
+.emptyState .richButton {
+  margin-top: 10px;
+}
+
+.toast {
+  align-items: center;
+  max-width: min(440px, calc(100vw - 32px));
+}
+
+.toastText {
+  flex: 1;
+  text-align: left;
+}
+
+.loading .barsSpinner {
+  color: var(--accent-user);
+}
+
+/* Voz e vídeo */
+.voiceRoom {
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(70% 55% at 20% 0%, rgba(139, 92, 246, 0.14), transparent 70%),
+    radial-gradient(60% 50% at 82% 12%, rgba(34, 211, 238, 0.1), transparent 72%),
+    transparent;
+}
+
+.voiceConnecting {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 32px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.voiceConnecting .barsSpinner {
+  width: 44px;
+  height: 44px;
+  color: var(--accent-user);
+}
+
+.voiceConnecting b {
+  display: block;
+  color: var(--foreground);
+  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-size: 18px;
+}
+
+.voiceConnecting p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.videoGrid {
+  gap: 16px;
+  padding: 20px;
+}
+
+.videoTile {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.videoTile.speakingTile {
+  border-color: color-mix(in oklab, var(--accent-user), transparent 20%);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--accent-user), transparent 55%),
+    0 18px 50px rgba(139, 92, 246, 0.22);
+}
+
+.voiceAvatarCard {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(139, 92, 246, 0.16), transparent 62%),
+    rgba(8, 8, 14, 0.5);
+}
+
+.voiceCardAvatar.speaking {
+  box-shadow:
+    0 0 0 4px color-mix(in oklab, var(--accent-user), transparent 30%),
+    0 0 26px rgba(139, 92, 246, 0.45);
+}
+
+.peerVolumeControl {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(8, 8, 14, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.videoName {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(8, 8, 14, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.mediaControls {
+  gap: 14px;
+  padding: 16px 16px 30px;
+}
+
+.mediaButton {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--foreground);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.mediaButton:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.mediaButton.off {
+  border-color: rgba(251, 113, 133, 0.4);
+  background: rgba(251, 113, 133, 0.9);
+  color: #23070b;
+}
+
+.mediaButton.sharing {
+  border-color: transparent;
+  background: var(--accent-user);
+  color: var(--accent-user-foreground);
+}
+
+.mediaButton.disconnect {
+  width: 64px;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fb7185, #e11d48);
+  color: #1a0509;
+  box-shadow: 0 14px 30px rgba(225, 29, 72, 0.34);
+}
+
+.callParticipantStatus {
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(12, 12, 20, 0.55);
+  color: var(--muted-foreground);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.callParticipantStatus.connected {
+  color: var(--foreground);
+}
+
+.callParticipantStatusDot {
+  background: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+}
+
+.callParticipantStatus.connected .callParticipantStatusDot {
+  background: #34d399;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.6);
+}
+
+.videoTile.maximized {
+  background: #07070b;
+}
+
+.maximizeHint {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.voiceMiniPlayer {
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.voiceMiniText b {
+  color: var(--foreground);
+}
+
+.voiceMiniText small {
+  color: var(--muted-foreground);
+}
+
+.voiceMiniStatusDot {
+  background: #fbbf24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+}
+
+.voiceMiniStatusDot.connected {
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.65);
+}
+
+.miniMediaBtn {
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--foreground);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.miniMediaBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.miniMediaBtn.off,
+.miniMediaBtn.disconnect {
+  border-color: rgba(251, 113, 133, 0.38);
+  background: rgba(251, 113, 133, 0.88);
+  color: #23070b;
+}
+
+/* Pickers e gravador */
+.emojiPanel,
+.gifPanel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(14, 14, 24, 0.94);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.emojiPanel > input,
+.gifPanel > input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 8, 14, 0.62);
+  color: var(--foreground);
+}
+
+.emojiPanel > input:focus,
+.gifPanel > input:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--accent-user), transparent 45%);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-user), transparent 80%);
+}
+
+.emojiGrid button {
+  border-radius: 9px;
+  transition: background 0.15s ease;
+}
+
+.emojiGrid button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gifButton {
+  border-color: var(--line) !important;
+  border-radius: 9px !important;
+  color: var(--muted-foreground) !important;
+  transition:
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.gifButton:hover {
+  border-color: color-mix(in oklab, var(--accent-user), transparent 45%) !important;
+  color: var(--foreground) !important;
+}
+
+.voiceRecorderBar {
+  border: 1px solid rgba(251, 113, 133, 0.36);
+  border-radius: 999px;
+  background: rgba(14, 14, 24, 0.9);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.recordingTimer {
+  color: var(--foreground);
+}
+
+/* Anexos */
+.imageAttachment,
+.videoAttachment {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(8, 8, 14, 0.6);
+}
+
+.audioAttachment {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.audioAttachmentHeader {
+  color: var(--muted-foreground);
+}
+
+.audioAttachmentHeader small {
+  color: var(--muted-foreground);
+}
+
+.attachmentUnavailable {
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-left: 3px solid #fbbf24;
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+}
+
+.recCancelBtn {
+  color: #fda4af !important;
+}
+
+.recSendBtn {
+  color: #34d399 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modalBackdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .mediaButton,
+  .miniMediaBtn,
+  .modalClose,
+  .serverMemberRow {
+    transition: none;
+  }
+}
+
 @media (max-width: 900px) {
   .members,
   .headerTopic,

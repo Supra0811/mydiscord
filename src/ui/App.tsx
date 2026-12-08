@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Bell,
   ChevronDown,
@@ -55,9 +56,12 @@ import { Onboard } from './auth/Onboard';
 import { AuroraBackground } from '../components/brand/AuroraBackground';
 import { BrandMark } from '../components/brand/Logo';
 import { Badge } from '../components/spellui/badge';
+import { BarsSpinner } from '../components/spellui/bars-spinner';
+import { BlurReveal } from '../components/spellui/blur-reveal';
+import { RichButton } from '../components/spellui/rich-button';
 import { ShimmerText } from '../components/spellui/shimmer-text';
-import { Spinner } from '../components/spellui/spinner';
 import { BRAND } from '../lib/brand';
+import { modalIn } from '../lib/motion';
 import { setAndroidCallActive, useAndroidPip } from '../lib/androidBridge';
 import {
   getEffectiveStatus,
@@ -550,7 +554,7 @@ function Workspace() {
         <AuroraBackground />
         <div className="loadingCard">
           <ShimmerText className="loadingTitle">Conectando…</ShimmerText>
-          <Spinner size={26} label="Conectando ao Lume" />
+          <BarsSpinner label="Conectando ao Lume" />
         </div>
       </div>
     );
@@ -1103,6 +1107,7 @@ function Workspace() {
               type="button"
               className="selfAvatarButton"
               title="Alterar estado"
+              aria-label="Alterar estado"
               onClick={() => setShowStatusMenu(v => !v)}
             >
               <Avatar
@@ -1204,11 +1209,11 @@ function Workspace() {
             <div className="emptyLogo">
               <BrandMark size={64} />
             </div>
-            <h2>Boas-vindas ao {BRAND.name}</h2>
+            <BlurReveal as="h2">{`Boas-vindas ao ${BRAND.name}`}</BlurReveal>
             <p>Selecione um canal ou crie um servidor para começar.</p>
-            <button className="primary" onClick={() => setShowCreate(true)}>
+            <RichButton size="lg" onClick={() => setShowCreate(true)}>
               Criar servidor
-            </button>
+            </RichButton>
           </div>
         )}
       </section>
@@ -1360,7 +1365,8 @@ function Workspace() {
 
       {error && (
         <button className="toast" onClick={() => setError('')}>
-          {error}
+          <Badge variant="danger" size="sm">Erro</Badge>
+          <span className="toastText">{error}</span>
           <X size={14} />
         </button>
       )}
@@ -1390,11 +1396,15 @@ function CreateServerDialog({
   onCreate: (name: string) => Promise<void>;
 }) {
   const [name, setName] = useState('');
+  const reducedMotion = useReducedMotion();
 
   return (
     <div className="modalBackdrop" onClick={onClose}>
-      <form
+      <motion.form
         className="modal"
+        initial="hidden"
+        animate="visible"
+        variants={modalIn(Boolean(reducedMotion))}
         onClick={e => e.stopPropagation()}
         onSubmit={e => {
           e.preventDefault();
@@ -1420,7 +1430,7 @@ function CreateServerDialog({
         <button className="primary full" disabled={!name.trim()}>
           Criar servidor
         </button>
-      </form>
+      </motion.form>
     </div>
   );
 }
@@ -1447,12 +1457,19 @@ function SettingsDialog({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   const accents = ['#5865f2', '#23a559', '#eb459e', '#f0a020'];
 
   return (
     <div className="modalBackdrop" onClick={onClose}>
-      <section className="settingsDialog" onClick={e => e.stopPropagation()}>
+      <motion.section
+        className="settingsDialog"
+        initial="hidden"
+        animate="visible"
+        variants={modalIn(Boolean(reducedMotion))}
+        onClick={e => e.stopPropagation()}
+      >
         <button className="modalClose" onClick={onClose} aria-label="Fechar">
           <X />
         </button>
@@ -1529,7 +1546,7 @@ function SettingsDialog({
             {busy ? 'Salvando…' : 'Salvar'}
           </button>
         </div>
-      </section>
+      </motion.section>
     </div>
   );
 }
@@ -1565,6 +1582,7 @@ function ServerSettingsDialog({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteName, setDeleteName] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   const isOwner = server.ownerId === userId;
   const isAdmin = Boolean(
@@ -1621,7 +1639,13 @@ function ServerSettingsDialog({
 
   return (
     <div className="modalBackdrop" onClick={onClose}>
-      <section className="serverSettingsDialog" onClick={e => e.stopPropagation()}>
+      <motion.section
+        className="serverSettingsDialog"
+        initial="hidden"
+        animate="visible"
+        variants={modalIn(Boolean(reducedMotion))}
+        onClick={e => e.stopPropagation()}
+      >
         <button className="modalClose" onClick={onClose} aria-label="Fechar">
           <X />
         </button>
@@ -1784,7 +1808,7 @@ function ServerSettingsDialog({
             Fechar
           </button>
         </div>
-      </section>
+      </motion.section>
     </div>
   );
 }
