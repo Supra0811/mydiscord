@@ -1,4 +1,4 @@
-# Meu Discord para Windows e macOS
+# Lume para Windows e macOS
 
 Este aplicativo desktop abre a mesma aplicação web do Firebase Hosting. Login, mensagens, servidores, amigos e chamadas continuam usando os serviços Firebase, Supabase e LiveKit já configurados no site. É necessária conexão com a internet.
 

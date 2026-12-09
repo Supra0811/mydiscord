@@ -30,8 +30,8 @@ function updateTrayMenu() {
   if (!tray) return;
   const label =
     currentUnreadCount > 0
-      ? `Meu Discord (${currentUnreadCount} não lida${currentUnreadCount > 1 ? 's' : ''})`
-      : 'Meu Discord';
+      ? `Lume (${currentUnreadCount} não lida${currentUnreadCount > 1 ? 's' : ''})`
+      : 'Lume';
 
   tray.setToolTip(label);
   tray.setImage(createTrayIcon(currentUnreadCount > 0));
@@ -40,8 +40,8 @@ function updateTrayMenu() {
     {
       label:
         currentUnreadCount > 0
-          ? `Abrir Meu Discord (${currentUnreadCount})`
-          : 'Abrir Meu Discord',
+          ? `Abrir Lume (${currentUnreadCount})`
+          : 'Abrir Lume',
       click: () => {
         if (mainWindow) {
           mainWindow.show();
@@ -67,8 +67,8 @@ function createWindow() {
     height: 800,
     minWidth: 420,
     minHeight: 600,
-    backgroundColor: '#313338',
-    title: 'Meu Discord',
+    backgroundColor: '#07070b',
+    title: 'Lume',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

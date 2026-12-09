@@ -81,8 +81,8 @@ function createWindow() {
     height: 850,
     minWidth: 800,
     minHeight: 600,
-    backgroundColor: '#313338',
-    title: 'Meu Discord',
+    backgroundColor: '#07070b',
+    title: 'Lume',
     autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: false,
@@ -124,7 +124,7 @@ function createWindow() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     void dialog.showMessageBox(mainWindow, {
       type: 'error',
-      title: 'Não foi possível abrir o Meu Discord',
+      title: 'Não foi possível abrir o Lume',
       message: 'Verifique sua conexão com a internet e tente novamente.',
       buttons: ['Tentar novamente', 'Fechar'],
       defaultId: 0,

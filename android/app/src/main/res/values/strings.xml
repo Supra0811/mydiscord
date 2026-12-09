@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Meu Discord</string>
-    <string name="title_activity_main">Meu Discord</string>
+    <string name="app_name">Lume</string>
+    <string name="title_activity_main">Lume</string>
     <string name="package_name">com.meudiscord.app</string>
     <string name="custom_url_scheme">com.meudiscord.app</string>
 </resources>

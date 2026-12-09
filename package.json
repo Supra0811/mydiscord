@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "brand:assets": "node scripts/brand-assets.mjs",
     "electron": "electron ."
   },
   "dependencies": {
@@ -41,6 +42,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^31.0.1",
     "shadcn": "^4.24.1",
+    "sharp": "^0.35.6",
     "typescript": "~5.6.2",
     "vite": "^6.0.1",
     "vitest": "^5.1.2"

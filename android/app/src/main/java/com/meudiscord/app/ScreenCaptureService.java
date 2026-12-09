@@ -115,7 +115,7 @@ public class ScreenCaptureService extends Service {
             : new Notification.Builder(this);
 
         Notification notification = builder
-            .setContentTitle("Meu Discord")
+            .setContentTitle("Lume")
             .setContentText("A transmitir o teu ecrã na chamada")
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)
