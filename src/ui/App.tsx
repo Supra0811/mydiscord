@@ -1349,6 +1349,12 @@ function Workspace() {
             setChannel(null);
             setServers([]);
             setChannelsByServer({});
+            setActiveDm(null);
+            setShowCreate(false);
+            setShowSettings(false);
+            setShowServerSettings(false);
+            setShowStatusMenu(false);
+            setMobileMenuOpen(false);
           }}
         />
       )}

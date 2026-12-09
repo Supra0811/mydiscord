@@ -64,7 +64,7 @@
     --popover: rgba(26, 26, 42, 0.9);
     --popover-foreground: #e8eaf6;
     --primary: #8b5cf6;
-    --primary-foreground: #ffffff;
+    --primary-foreground: #07070b;
     --secondary: rgba(255, 255, 255, 0.06);
     --secondary-foreground: #e8eaf6;
     --muted: rgba(255, 255, 255, 0.06);
@@ -85,7 +85,7 @@
     --sidebar: rgba(20, 20, 32, 0.72);
     --sidebar-foreground: #e8eaf6;
     --sidebar-primary: #8b5cf6;
-    --sidebar-primary-foreground: #ffffff;
+    --sidebar-primary-foreground: #07070b;
     --sidebar-accent: rgba(255, 255, 255, 0.06);
     --sidebar-accent-foreground: #e8eaf6;
     --sidebar-border: rgba(255, 255, 255, 0.08);

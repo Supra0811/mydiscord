@@ -8,10 +8,10 @@ export type AccentPreset = {
 };
 
 export const ACCENT_PRESETS: readonly AccentPreset[] = [
-  { id: 'violet', label: 'Violeta', hex: '#8b5cf6', foreground: '#ffffff' },
-  { id: 'cyan', label: 'Ciano', hex: '#22d3ee', foreground: '#ffffff' },
-  { id: 'magenta', label: 'Magenta', hex: '#e879f9', foreground: '#ffffff' },
-  { id: 'amber', label: 'Âmbar', hex: '#fbbf24', foreground: '#1a1206' },
+  { id: 'violet', label: 'Violeta', hex: '#8b5cf6', foreground: '#07070b' },
+  { id: 'cyan', label: 'Ciano', hex: '#22d3ee', foreground: '#07070b' },
+  { id: 'magenta', label: 'Magenta', hex: '#e879f9', foreground: '#07070b' },
+  { id: 'amber', label: 'Âmbar', hex: '#fbbf24', foreground: '#07070b' },
 ];
 
 export const DEFAULT_ACCENT_HEX = ACCENT_PRESETS[0].hex;
