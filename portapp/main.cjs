@@ -1,4 +1,4 @@
-const { app, BrowserWindow, desktopCapturer, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, session, shell, screen } = require('electron');
 
 const DEFAULT_APP_URL = 'https://mensagens-8683c.web.app/';
 const APP_URL = process.env.MYDISCORD_APP_URL || DEFAULT_APP_URL;
@@ -76,9 +76,12 @@ function configurePermissions() {
 }
 
 function createWindow() {
+  // Nunca abrir maior do que a área útil do ecrã; o rodapé da barra lateral
+  // (com as configurações) tem de ficar sempre visível.
+  const area = screen.getPrimaryDisplay().workArea;
   mainWindow = new BrowserWindow({
-    width: 1360,
-    height: 850,
+    width: Math.min(1360, Math.max(800, area.width - 32)),
+    height: Math.min(850, Math.max(600, area.height - 32)),
     minWidth: 800,
     minHeight: 600,
     backgroundColor: '#07070b',
@@ -96,8 +99,8 @@ function createWindow() {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          width: 520,
-          height: 720,
+          width: Math.min(520, Math.max(360, area.width - 32)),
+          height: Math.min(720, Math.max(480, area.height - 32)),
           autoHideMenuBar: true,
           webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
         },

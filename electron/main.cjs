@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -6,6 +6,15 @@ let mainWindow = null;
 let tray = null;
 let isQuitting = false;
 let currentUnreadCount = 0;
+
+// Mantém a janela dentro da área útil do ecrã (menu bar e dock incluídos).
+function fitToDisplay(desiredWidth, desiredHeight) {
+  const area = screen.getPrimaryDisplay().workArea;
+  return {
+    width: Math.min(desiredWidth, Math.max(420, area.width - 32)),
+    height: Math.min(desiredHeight, Math.max(600, area.height - 32)),
+  };
+}
 
 function createTrayIcon(hasUnread) {
   const logoCandidates = [
@@ -62,9 +71,12 @@ function updateTrayMenu() {
 }
 
 function createWindow() {
+  // Nunca abrir maior do que o ecrã: o rodapé com as configurações tem de
+  // ficar sempre dentro da área visível, mesmo em portáteis pequenos.
+  const { width, height } = fitToDisplay(1220, 800);
   mainWindow = new BrowserWindow({
-    width: 1220,
-    height: 800,
+    width,
+    height,
     minWidth: 420,
     minHeight: 600,
     backgroundColor: '#07070b',

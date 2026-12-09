@@ -184,6 +184,19 @@ function Workspace() {
     localStorage.setItem('chat-accent', preset.hex);
   }, []);
 
+  // Atalho padrão para as configurações: Cmd/Ctrl + vírgula.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key !== ',') return;
+      event.preventDefault();
+      setShowCreate(false);
+      setShowStatusMenu(false);
+      setShowSettings(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // Revalida estados online/offline periodicamente
   useEffect(() => {
     const timer = window.setInterval(() => setPresenceTick(t => t + 1), 15_000);
@@ -1179,7 +1192,7 @@ function Workspace() {
           </button>
           <button
             className="iconButton"
-            title="Configurações"
+            title="Configurações (Ctrl+,)"
             aria-label="Configurações"
             onClick={() => setShowSettings(true)}
           >

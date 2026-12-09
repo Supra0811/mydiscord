@@ -156,6 +156,22 @@ console errors.
   (requests expire on their own) and proceeds to the invite and the server
   document.
 
+- **The sidebar footer could be pushed out of the window.** The user panel
+  (`selfPanel`) is the only entry point for settings on desktop. The sidebar is
+  now its own scroll container and the footer is `position: sticky; bottom: 0`,
+  so the avatar, notification, sound and settings buttons stay reachable even
+  when the header, channel list and voice mini-player add up to more than the
+  frame height. `100vh` fallbacks were added before the `dvh` values on the app
+  frame, shell and mobile main panel, so older browsers without dynamic viewport
+  units still pin the layout to the window.
+- **Settings shortcut.** `Cmd/Ctrl + ,` now opens the profile settings dialog,
+  matching the usual desktop convention. The gear tooltip mentions it. This
+  keeps settings reachable if the window itself extends past the display.
+- **Desktop windows never open taller than the screen.** `electron/main.cjs` and
+  `portapp/main.cjs` now clamp the initial window (and the portapp sign-in
+  popup) to the primary display work area, so the footer cannot be created below
+  the visible screen on small laptops. Both files pass `node --check`.
+
 ## Cleanup
 
 - Accent reset to violet (`#8b5cf6`) in `chat-accent`.
