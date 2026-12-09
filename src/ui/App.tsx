@@ -820,14 +820,21 @@ function Workspace() {
         await deleteDoc(channelDoc.ref);
       }
       stage = 'carregar pedidos de entrada';
-      const requestsRef = collection(db, 'servers', server.id, 'joinRequests');
-      while (true) {
-        const page = await getDocs(query(requestsRef, limit(450)));
-        if (page.empty) break;
-        stage = 'apagar pedidos de entrada';
-        const batch = writeBatch(db);
-        page.docs.forEach(item => batch.delete(item.ref));
-        await batch.commit();
+      // As regras só deixam cada utilizador ler o próprio pedido, por isso o dono
+      // não consegue listar a subcoleção. Os pedidos expiram sozinhos; falhas de
+      // permissão aqui não devem impedir a eliminação do servidor.
+      try {
+        const requestsRef = collection(db, 'servers', server.id, 'joinRequests');
+        while (true) {
+          const page = await getDocs(query(requestsRef, limit(450)));
+          if (page.empty) break;
+          stage = 'apagar pedidos de entrada';
+          const batch = writeBatch(db);
+          page.docs.forEach(item => batch.delete(item.ref));
+          await batch.commit();
+        }
+      } catch {
+        // Sem acesso à listagem: seguimos para o convite e o documento do servidor.
       }
       stage = 'apagar convite privado';
       await deleteDoc(doc(db, 'servers', server.id, 'private', 'invite')).catch(

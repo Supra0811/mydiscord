@@ -118,6 +118,7 @@ console errors.
 | Google sign-in | Button present; not exercised in this pass |
 | Onboarding | Verified in Task 7/8 (welcome, name pick, empty state) |
 | Create server / channel | Create-server dialog checked at 1440; seeded server/channel reachable |
+| Delete server | Passed after the Task 13 fix; the QA server and its channels/messages were removed from the app, not only from the console |
 | Invite / join | Seeded member B was already in the server; membership rendering checked |
 | Send / react / pin / search | Messages rendered and animated; search opens with `/` and closes with `Esc`; pin badge/drawer present |
 | Attachments / emoji / GIF / voice notes | Emoji and GIF pickers opened with their filters/grids; attachment and voice-note UI re-checked from Task 10 |
@@ -138,20 +139,39 @@ console errors.
 - Android: `npx cap sync android` passed and copied the web assets; the Android
   SDK/adb is not installed (Java 8), so no APK was built.
 
+## Fixes found during verification
+
+- **Dialogs could fall off-screen on short windows.** The modal backdrop used
+  `display: grid; place-items: center` with no scrolling, so below roughly 520 px
+  of height the settings/profile/server dialogs extended past the viewport and
+  the action row ("Sair da conta", "Salvar") could not be reached. The backdrop
+  is now a scroll container and every dialog is capped at
+  `calc(100dvh - 32px)` with its own `overflow-y: auto`. Verified at
+  640×400, 900×400, 900×500, 390×600 and 1440×900: the card stays inside the
+  viewport and the actions are reachable by scrolling.
+- **Owner could not delete a server.** `deleteServer` listed
+  `servers/{id}/joinRequests`, but the rules only allow each user to read their
+  own request, so the owner's listing was denied and the flow aborted after the
+  channels were already deleted. The cleanup now ignores that permission error
+  (requests expire on their own) and proceeds to the invite and the server
+  document.
+
 ## Cleanup
 
 - Accent reset to violet (`#8b5cf6`) in `chat-accent`.
 - Local QA credential note removed from the temporary directory.
+- The QA server was deleted through the app after the fix above; its channels,
+  messages and invite document were removed with it.
 - Remove the temporary `shots/` and `.playwright-mcp/` directories (untracked).
 - Firebase Auth cannot delete users from the client. Delete these accounts in
   the Firebase Authentication Console:
   - `lume.qa.a@example.com`
   - `lume.qa.b@example.com`
   - `lume.qa.c@example.com`
-- Delete the QA data in Firestore Console:
-  - server `QA Aurora` (`zjLNPvGDVA9CqNw0gyRX`) and its channels/messages
-  - the QA DMs between A↔B and A↔Carol, including the test message
-    "Verificação final do Lume ✨"
+- Firestore rules do not allow deleting a DM conversation, so the QA DM
+  documents between A↔B and A↔Carol still have to be deleted in the Firestore
+  Console, together with their messages (including the test message
+  "Verificação final do Lume ✨").
 
 ## Known issues / follow-ups
 
